@@ -252,7 +252,49 @@ jobs:
                 message: "预览示例：当前出口节点为 香港 IPLC 01",
               },
             ];
-            return { settings, runtime, nodes, subscriptions, cores, privilege, logs };
+            // 预览示例：实时连接记录（Clash API GET /connections 映射后的形状）
+            const connections = [
+              {
+                id: "preview-conn-1",
+                host: "www.preview.example",
+                port: 443,
+                network: "tcp",
+                rule: "GeoSite CN",
+                outbound: "PROXY",
+                upload_bytes: 15360,
+                download_bytes: 2621440,
+              },
+              {
+                id: "preview-conn-2",
+                host: "api.preview-app.example",
+                port: 8443,
+                network: "tcp",
+                rule: "Match",
+                outbound: "PROXY",
+                upload_bytes: 2048,
+                download_bytes: 524288,
+              },
+              {
+                id: "preview-conn-3",
+                host: "192.168.100.7",
+                port: 5353,
+                network: "udp",
+                rule: "GeoIP Private",
+                outbound: "DIRECT",
+                upload_bytes: 512,
+                download_bytes: 1024,
+              },
+            ];
+            return {
+              settings,
+              runtime,
+              nodes,
+              subscriptions,
+              cores,
+              privilege,
+              logs,
+              connections,
+            };
           }
 
           async function addTauriMock(page, isMobile) {
@@ -300,6 +342,11 @@ jobs:
                         };
                       case "get_app_version":
                         return "0.2.0";
+                      case "get_active_connections":
+                        // 预览示例：实时连接记录轮询
+                        return data.connections.map((c) => ({ ...c }));
+                      case "add_quick_rule":
+                        return null;
                       default:
                         console.warn(`[ui-preview] unhandled mock invoke: ${cmd}`);
                         return null;
@@ -387,12 +434,25 @@ jobs:
             await desktopPage
               .getByRole("button", { name: "高级设置" })
               .click();
+            // 连接记录面板：轮询 mock 数据渲染后单独截取面板卡片
+            await desktopPage
+              .getByRole("heading", { name: "连接记录" })
+              .waitFor();
+            await desktopPage.getByText("www.preview.example").waitFor();
+            const connectionsCard = desktopPage
+              .getByRole("heading", { name: "连接记录" })
+              .locator("xpath=ancestor::section[1]");
+            await connectionsCard.screenshot({
+              path: `${OUTPUT_DIR}/desktop-connections.png`,
+            });
+            console.log("Saved desktop-connections.png (panel element)");
             await desktopPage.getByRole("heading", { name: "运行日志" }).waitFor();
             await desktopPage.getByText("桌面端多内核管理").waitFor();
             await desktopPage.screenshot({
               path: `${OUTPUT_DIR}/desktop-settings-advanced.png`,
+              fullPage: true,
             });
-            console.log("Saved desktop-settings-advanced.png (1200x780)");
+            console.log("Saved desktop-settings-advanced.png (full page)");
 
             await desktopContext.close();
 

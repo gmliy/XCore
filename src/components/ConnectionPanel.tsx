@@ -3,6 +3,7 @@ import { CountryFlag } from "./CountryFlag";
 import { ProtocolTag } from "./ProtocolTag";
 import { ToggleSwitch } from "./ToggleSwitch";
 import { latencyColor } from "./NodeList";
+import { formatSpeed } from "../utils/format";
 import type {
   ProxyMode,
   ProxyNode,
@@ -23,22 +24,6 @@ interface ConnectionPanelProps {
   onNavigateNodes: () => void;
 }
 
-function formatBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  let value = bytes;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-  return `${value >= 100 || unit === 0 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
-}
-
-function formatSpeed(bytesPerSecond: number): string {
-  return `${formatBytes(bytesPerSecond)}/s`;
-}
-
 const MODE_OPTIONS: { value: ProxyMode; label: string }[] = [
   { value: "rule", label: "规则" },
   { value: "global", label: "全局" },
@@ -56,9 +41,9 @@ function formatUptime(secs: number): string {
 
 function HeroMetric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="min-w-0 rounded-xl bg-canvas px-3 py-2.5">
+    <div className="min-w-0 rounded-xl bg-canvas px-2.5 py-2.5">
       <div className="text-[11px] text-ink-muted">{label}</div>
-      <div className="mt-0.5 truncate font-mono text-[14px] font-semibold text-ink-primary tabular-nums">
+      <div className="mt-0.5 whitespace-nowrap font-mono text-[13px] font-semibold text-ink-primary tabular-nums">
         {value}
       </div>
     </div>
@@ -136,7 +121,7 @@ export function ConnectionPanel({
             onClick={onToggleConnect}
             className={`inline-flex h-[42px] md:h-9 w-full sm:w-auto shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full px-6 md:px-4 text-sm md:text-[13px] font-medium transition duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black/25 focus-visible:ring-offset-2 disabled:opacity-40 disabled:active:scale-100 ${
               status.connected
-                ? "bg-black/[0.05] text-ink-primary hover:bg-black/[0.08]"
+                ? "bg-[#F2F2F7] text-[#1D1D1F] hover:bg-[#E5E5EA]"
                 : "bg-accent text-white hover:bg-accent-hover"
             }`}
           >

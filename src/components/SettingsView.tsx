@@ -3,6 +3,7 @@ import { open, save } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { ChevronRight, Download, ExternalLink, RefreshCw, Save, Smartphone, Upload } from "lucide-react";
 import { xcoreApi } from "../api/tauri";
+import { ConnectionsPanel } from "./ConnectionsPanel";
 import { CoreManagerView } from "./CoreManagerView";
 import { LogsView } from "./LogsView";
 import { ToggleSwitch } from "./ToggleSwitch";
@@ -517,6 +518,8 @@ export function SettingsView({
                 />
               </>
             )}
+
+            <ConnectionsPanel isMobile={isMobile} />
 
             <LogsView logs={logs} onClear={onClearLogs} />
           </div>

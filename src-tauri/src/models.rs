@@ -220,6 +220,22 @@ pub struct RuntimeStatus {
     pub last_error: Option<String>,
 }
 
+/// One live connection reported by the local Clash API (`GET /connections`).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ConnectionEntry {
+    pub id: String,
+    pub host: String,
+    pub port: u16,
+    /// "tcp" or "udp".
+    pub network: String,
+    /// Name of the rule this connection matched.
+    pub rule: String,
+    /// Final outbound / proxy chain tail (e.g. "PROXY", "DIRECT").
+    pub outbound: String,
+    pub upload_bytes: u64,
+    pub download_bytes: u64,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LogEntry {
     pub timestamp: String,

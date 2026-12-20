@@ -173,6 +173,8 @@ pub fn run() {
             commands::select_node,
             commands::test_node_latency,
             commands::test_all_latencies,
+            commands::get_active_connections,
+            commands::add_quick_rule,
             commands::connect_proxy,
             commands::disconnect_proxy,
             commands::set_proxy_mode,

@@ -44,6 +44,17 @@ export interface AppSettings {
   bypass_apps: string[];
 }
 
+export interface ConnectionEntry {
+  id: string;
+  host: string;
+  port: number;
+  network: string;
+  rule: string;
+  outbound: string;
+  upload_bytes: number;
+  download_bytes: number;
+}
+
 export interface TrafficStats {
   up_speed: number;
   down_speed: number;

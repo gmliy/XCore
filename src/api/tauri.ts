@@ -4,6 +4,7 @@ import type {
   AppSettings,
   BackupExport,
   BackupSummary,
+  ConnectionEntry,
   CoreBinaryStatus,
   CoreSelectionMode,
   CoreType,
@@ -37,6 +38,12 @@ export const xcoreApi = {
 
   testAllLatencies: (): Promise<LatencyResult[]> =>
     invoke<LatencyResult[]>("test_all_latencies"),
+
+  getActiveConnections: (): Promise<ConnectionEntry[]> =>
+    invoke<ConnectionEntry[]>("get_active_connections"),
+
+  addQuickRule: (host: string, action: "direct" | "proxy"): Promise<void> =>
+    invoke<void>("add_quick_rule", { host, action }),
 
   connectProxy: (): Promise<RuntimeStatus> =>
     invoke<RuntimeStatus>("connect_proxy"),

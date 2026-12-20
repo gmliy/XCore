@@ -12,9 +12,10 @@ use crate::error::{AppError, AppResult};
 use crate::geo;
 use crate::mobile_bridge;
 use crate::models::{
-    AppSettings, BackupExport, BackupSummary, CoreBinaryStatus, CoreSelectionMode, CoreType,
-    LatencyResult, LogEntry, PersistedState, PrivilegeStatus, ProxyMode, ProxyNode, RuntimeStatus,
-    SourceFormat, StoredSubscription, SubscriptionView, TrafficStats, UpdateInfo,
+    AppSettings, BackupExport, BackupSummary, ConnectionEntry, CoreBinaryStatus,
+    CoreSelectionMode, CoreType, LatencyResult, LogEntry, PersistedState, PrivilegeStatus,
+    ProxyMode, ProxyNode, RuntimeStatus, SourceFormat, StoredSubscription, SubscriptionView,
+    TrafficStats, UpdateInfo,
 };
 use crate::security::{generate_clash_api_secret, mask_subscription_url, redact_sensitive_text};
 use crate::store::StateStore;
@@ -557,6 +558,154 @@ async fn run_country_backfill(app: AppHandle, node_ids: Vec<String>) {
             }
         }
     }
+}
+
+/// Upper bound for the polled connections list, keeping the UI light even
+/// when the core reports a large number of active flows.
+const MAX_CONNECTION_ENTRIES: usize = 200;
+
+/// Live connections from the local Clash API. Returns an empty list on
+/// mobile platforms, while disconnected, or when the active core exposes no
+/// Clash API - the UI polls this command and simply renders whatever comes
+/// back. Nothing sensitive is logged here.
+#[tauri::command]
+pub async fn get_active_connections(
+    state: State<'_, AppState>,
+) -> AppResult<Vec<ConnectionEntry>> {
+    if AppState::is_mobile_platform() {
+        return Ok(Vec::new());
+    }
+    if !state.is_connected().await {
+        return Ok(Vec::new());
+    }
+    let (port, secret) = {
+        let port = *state.clash_api_port.lock().await;
+        let secret = state.clash_api_secret.lock().await.clone();
+        (port, secret)
+    };
+    let (Some(port), Some(secret)) = (port, secret) else {
+        return Ok(Vec::new());
+    };
+
+    let client = reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(2))
+        .timeout(Duration::from_secs(3))
+        .user_agent("XCore/1.0")
+        .build()?;
+    let response = match client
+        .get(format!("http://127.0.0.1:{}/connections", port))
+        .bearer_auth(&secret)
+        .send()
+        .await
+    {
+        Ok(resp) if resp.status().is_success() => resp,
+        _ => return Ok(Vec::new()),
+    };
+    let value: serde_json::Value = match response.json().await {
+        Ok(v) => v,
+        Err(_) => return Ok(Vec::new()),
+    };
+
+    let mut entries = Vec::new();
+    if let Some(conns) = value
+        .get("connections")
+        .and_then(|v| v.as_array())
+        .map(|a| a.iter().take(MAX_CONNECTION_ENTRIES))
+    {
+        for conn in conns {
+            let metadata = conn.get("metadata");
+            let host = metadata
+                .and_then(|m| m.get("host"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let conn_port = metadata
+                .and_then(|m| m.get("port"))
+                .and_then(|v| v.as_u64())
+                .unwrap_or(0)
+                .min(65535) as u16;
+            let network = metadata
+                .and_then(|m| m.get("network"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("tcp")
+                .to_string();
+            let rule = conn
+                .get("rule")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let outbound = conn
+                .get("chains")
+                .and_then(|v| v.as_array())
+                .and_then(|chains| chains.last())
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            entries.push(ConnectionEntry {
+                id: conn
+                    .get("id")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string(),
+                host,
+                port: conn_port,
+                network,
+                rule,
+                outbound,
+                upload_bytes: conn
+                    .get("upload")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(0),
+                download_bytes: conn
+                    .get("download")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(0),
+            });
+        }
+    }
+    Ok(entries)
+}
+
+/// Add a host to the custom direct/proxy rule lists (deduplicated,
+/// case-insensitive) and persist it. When connected, the core config is
+/// regenerated immediately so the new rule takes effect right away.
+#[tauri::command]
+pub async fn add_quick_rule(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    host: String,
+    action: String,
+) -> AppResult<()> {
+    let host = host.trim().to_string();
+    if host.is_empty() {
+        return Err(AppError::InvalidConfig("主机名不能为空".to_string()));
+    }
+    let is_direct = match action.as_str() {
+        "direct" => true,
+        "proxy" => false,
+        _ => return Err(AppError::InvalidConfig("未知的规则动作".to_string())),
+    };
+
+    let was_connected = state.is_connected().await;
+    {
+        let mut p = state.persisted.lock().await;
+        let rules = if is_direct {
+            &mut p.settings.direct_rules
+        } else {
+            &mut p.settings.proxy_rules
+        };
+        if !rules.iter().any(|r| r.eq_ignore_ascii_case(&host)) {
+            rules.push(host);
+        }
+        state.store.save(&p)?;
+    }
+
+    if was_connected {
+        // Regenerate + reload so the rule applies without waiting for the
+        // next manual reconnect (same behaviour as saving settings).
+        let _ = state.connect(&app).await;
+    }
+    Ok(())
 }
 
 #[tauri::command]
