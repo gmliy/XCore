@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from "react";
-import { FileCode2, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import jsQR from "jsqr";
+import { FileCode2, Plus, QrCode, RefreshCw, Trash2 } from "lucide-react";
 import type { SubscriptionItem } from "../types";
 
 interface SubscriptionViewProps {
@@ -29,6 +30,79 @@ export function SubscriptionView({
   const [rawMode, setRawMode] = useState(false);
   const [rawContent, setRawContent] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [qrBusy, setQrBusy] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  /** Decode a QR code from an image file (gallery photo or camera capture). */
+  async function decodeQrFile(file: File): Promise<string | null> {
+    const objectUrl = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error("无法读取所选图片"));
+        img.src = objectUrl;
+      });
+      const maxSide = 1600;
+      const scale = Math.min(
+        1,
+        maxSide / Math.max(img.naturalWidth, img.naturalHeight)
+      );
+      const width = Math.max(1, Math.round(img.naturalWidth * scale));
+      const height = Math.max(1, Math.round(img.naturalHeight * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      if (!ctx) return null;
+      ctx.drawImage(img, 0, 0, width, height);
+      const imageData = ctx.getImageData(0, 0, width, height);
+      const code = jsQR(imageData.data, width, height);
+      return code?.data ?? null;
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  }
+
+  async function handleQrFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setQrBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const text = (await decodeQrFile(file))?.trim();
+      if (!text) {
+        setError("未能从图片中识别到二维码，请重新拍摄或选择其他图片。");
+        return;
+      }
+      const now = new Date();
+      const stamp = `${String(now.getHours()).padStart(2, "0")}:${String(
+        now.getMinutes()
+      ).padStart(2, "0")}`;
+      if (/^https?:\/\//i.test(text)) {
+        const label = `扫码订阅 ${stamp}`;
+        await onAddSubscription(label, text, 24);
+        setNotice(`已识别订阅链接，导入为「${label}」。`);
+      } else if (
+        /^[a-z][a-z0-9+.-]*:\/\//i.test(text) ||
+        text.includes("proxies:") ||
+        text.startsWith("{")
+      ) {
+        const label = `扫码节点 ${stamp}`;
+        await onImportRaw(label, text);
+        setNotice(`已识别节点配置，导入为「${label}」。`);
+      } else {
+        setError("二维码内容不是订阅链接（http/https）或节点配置。");
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setQrBusy(false);
+    }
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -71,16 +145,45 @@ export function SubscriptionView({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setRawMode((v) => !v)}
-          aria-label={rawMode ? "切换链接导入" : "导入文本配置"}
-          className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-surface px-3 text-sm font-medium text-ink-primary hover:bg-surface-subtle"
-        >
-          <FileCode2 size={16} strokeWidth={1.5} aria-hidden="true" />
-          <span>{rawMode ? "链接导入" : "文本导入"}</span>
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setRawMode((v) => !v)}
+            aria-label={rawMode ? "切换链接导入" : "导入文本配置"}
+            className="inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-surface px-3 text-sm font-medium text-ink-primary hover:bg-surface-subtle"
+          >
+            <FileCode2 size={16} strokeWidth={1.5} aria-hidden="true" />
+            <span>{rawMode ? "链接导入" : "文本导入"}</span>
+          </button>
+          <button
+            type="button"
+            disabled={busy || qrBusy}
+            onClick={() => fileInputRef.current?.click()}
+            aria-label="扫码或图片导入"
+            className="inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-surface px-3 text-sm font-medium text-ink-primary hover:bg-surface-subtle disabled:opacity-50"
+          >
+            <QrCode size={16} strokeWidth={1.5} aria-hidden="true" />
+            <span>{qrBusy ? "识别中..." : "扫码导入"}</span>
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            tabIndex={-1}
+            onChange={handleQrFile}
+          />
+        </div>
       </div>
+
+      {notice && (
+        <div
+          role="status"
+          className="rounded-lg border border-border bg-surface-subtle px-3.5 py-2.5 text-sm text-ink-primary"
+        >
+          {notice}
+        </div>
+      )}
 
       <form
         onSubmit={handleSubmit}

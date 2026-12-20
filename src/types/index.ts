@@ -37,6 +37,35 @@ export interface AppSettings {
   cn_dns: string;
   remote_dns: string;
   mixed_port: number;
+  direct_rules: string[];
+  proxy_rules: string[];
+  bypass_apps: string[];
+}
+
+export interface TrafficStats {
+  up_speed: number;
+  down_speed: number;
+  session_up: number;
+  session_down: number;
+}
+
+export interface UpdateInfo {
+  current_version: string;
+  latest_version: string;
+  update_available: boolean;
+  release_url: string;
+}
+
+export interface BackupExport {
+  path: string;
+  bytes: number;
+  subscriptions: number;
+  nodes: number;
+}
+
+export interface BackupSummary {
+  subscriptions: number;
+  nodes: number;
 }
 
 export interface CoreBinaryStatus {

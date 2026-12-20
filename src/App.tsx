@@ -21,6 +21,7 @@ import type {
   ProxyNode,
   RuntimeStatus,
   SubscriptionItem,
+  TrafficStats,
 } from "./types";
 
 const INITIAL_STATUS: RuntimeStatus = {
@@ -52,6 +53,9 @@ const INITIAL_SETTINGS: AppSettings = {
   cn_dns: "https://223.5.5.5/dns-query",
   remote_dns: "https://1.1.1.1/dns-query",
   mixed_port: 7890,
+  direct_rules: [],
+  proxy_rules: [],
+  bypass_apps: [],
 };
 
 function formatError(err: unknown): string {
@@ -73,6 +77,7 @@ export default function App() {
   const [testingAll, setTestingAll] = useState(false);
   const [busyCore, setBusyCore] = useState<CoreType | null>(null);
   const [busyPrivilege, setBusyPrivilege] = useState(false);
+  const [traffic, setTraffic] = useState<TrafficStats | null>(null);
 
   const isMobile = status.is_mobile || isMobileOs;
 
@@ -113,6 +118,7 @@ export default function App() {
   useEffect(() => {
     let unlistenLog: (() => void) | undefined;
     let unlistenStatus: (() => void) | undefined;
+    let unlistenTraffic: (() => void) | undefined;
 
     xcoreApi
       .onLogEvent((entry) => {
@@ -132,6 +138,24 @@ export default function App() {
       })
       .catch(() => {});
 
+    xcoreApi
+      .onTrafficEvent((next) => {
+        setTraffic(next);
+      })
+      .then((fn) => {
+        unlistenTraffic = fn;
+      })
+      .catch(() => {});
+
+    // Initial traffic snapshot (null-tolerant: backends without the command
+    // simply leave the counters at their zero default).
+    xcoreApi
+      .getTraffic()
+      .then((snapshot) => {
+        if (snapshot) setTraffic(snapshot);
+      })
+      .catch(() => {});
+
     const timer = window.setInterval(() => {
       xcoreApi
         .getRuntimeStatus()
@@ -143,6 +167,7 @@ export default function App() {
       window.clearInterval(timer);
       unlistenLog?.();
       unlistenStatus?.();
+      unlistenTraffic?.();
     };
   }, []);
 
@@ -437,6 +462,7 @@ export default function App() {
               settings={settings}
               isMobile={isMobile}
               busy={busy}
+              traffic={traffic}
               onToggleConnect={handleToggleConnect}
               onModeChange={handleModeChange}
               onCoreChange={handleCoreChange}
@@ -472,8 +498,10 @@ export default function App() {
             <RoutingView
               settings={settings}
               busy={busy}
+              platform={status.platform}
               onSaveSettings={handleSaveSettings}
               onDownloadRulesets={handleDownloadRulesets}
+              onBackupImported={hydrate}
             />
           )}
 

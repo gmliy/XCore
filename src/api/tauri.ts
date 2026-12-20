@@ -2,6 +2,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
   AppSettings,
+  BackupExport,
+  BackupSummary,
   CoreBinaryStatus,
   CoreSelectionMode,
   CoreType,
@@ -12,6 +14,8 @@ import type {
   ProxyNode,
   RuntimeStatus,
   SubscriptionItem,
+  TrafficStats,
+  UpdateInfo,
 } from "../types";
 
 export const xcoreApi = {
@@ -94,9 +98,25 @@ export const xcoreApi = {
 
   clearLogs: (): Promise<void> => invoke<void>("clear_logs"),
 
+  getTraffic: (): Promise<TrafficStats> => invoke<TrafficStats>("get_traffic"),
+
+  getAppVersion: (): Promise<string> => invoke<string>("get_app_version"),
+
+  checkForUpdates: (): Promise<UpdateInfo> =>
+    invoke<UpdateInfo>("check_for_updates"),
+
+  exportConfigBackup: (path?: string): Promise<BackupExport> =>
+    invoke<BackupExport>("export_config_backup", { path: path ?? null }),
+
+  importConfigBackup: (path: string): Promise<BackupSummary> =>
+    invoke<BackupSummary>("import_config_backup", { path }),
+
   onLogEvent: (cb: (entry: LogEntry) => void): Promise<UnlistenFn> =>
     listen<LogEntry>("xcore://log", (event) => cb(event.payload)),
 
   onStatusEvent: (cb: (status: RuntimeStatus) => void): Promise<UnlistenFn> =>
     listen<RuntimeStatus>("xcore://status", (event) => cb(event.payload)),
+
+  onTrafficEvent: (cb: (traffic: TrafficStats) => void): Promise<UnlistenFn> =>
+    listen<TrafficStats>("xcore://traffic", (event) => cb(event.payload)),
 };

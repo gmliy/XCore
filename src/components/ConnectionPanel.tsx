@@ -1,4 +1,5 @@
 import {
+  ArrowUpDown,
   Cpu,
   Globe,
   Network,
@@ -11,6 +12,7 @@ import type {
   CoreSelectionMode,
   ProxyMode,
   RuntimeStatus,
+  TrafficStats,
 } from "../types";
 
 interface ConnectionPanelProps {
@@ -18,12 +20,29 @@ interface ConnectionPanelProps {
   settings: AppSettings;
   isMobile: boolean;
   busy: boolean;
+  traffic: TrafficStats | null;
   onToggleConnect: () => void;
   onModeChange: (mode: ProxyMode) => void;
   onCoreChange: (selection: CoreSelectionMode) => void;
   onToggleSystemProxy: (enabled: boolean) => void;
   onToggleTun: (enabled: boolean) => void;
   onNavigateNodes: () => void;
+}
+
+function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  return `${value >= 100 || unit === 0 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
+}
+
+function formatSpeed(bytesPerSecond: number): string {
+  return `${formatBytes(bytesPerSecond)}/s`;
 }
 
 const MODE_OPTIONS: { value: ProxyMode; label: string }[] = [
@@ -53,6 +72,7 @@ export function ConnectionPanel({
   settings,
   isMobile,
   busy,
+  traffic,
   onToggleConnect,
   onModeChange,
   onCoreChange,
@@ -151,6 +171,48 @@ export function ConnectionPanel({
           </div>
         </div>
       </section>
+
+      {!isMobile && (
+        <section className="rounded-xl border border-border bg-surface p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm font-semibold text-ink-primary">
+              <ArrowUpDown
+                size={18}
+                strokeWidth={1.5}
+                className="text-ink-secondary"
+                aria-hidden="true"
+              />
+              <span>实时流量</span>
+            </div>
+            <span className="text-xs text-ink-muted">
+              {status.clash_api_port
+                ? "Clash API 实时统计"
+                : "当前内核无流量接口"}
+            </span>
+          </div>
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            <div className="min-w-0 rounded-lg border border-border bg-surface-subtle px-3 py-2.5">
+              <div className="text-xs text-ink-muted">下载速度</div>
+              <div className="mt-0.5 truncate font-mono text-sm font-semibold text-ink-primary tabular-nums">
+                {formatSpeed(traffic?.down_speed ?? 0)}
+              </div>
+            </div>
+            <div className="min-w-0 rounded-lg border border-border bg-surface-subtle px-3 py-2.5">
+              <div className="text-xs text-ink-muted">上传速度</div>
+              <div className="mt-0.5 truncate font-mono text-sm font-semibold text-ink-primary tabular-nums">
+                {formatSpeed(traffic?.up_speed ?? 0)}
+              </div>
+            </div>
+            <div className="min-w-0 rounded-lg border border-border bg-surface-subtle px-3 py-2.5">
+              <div className="text-xs text-ink-muted">本次流量</div>
+              <div className="mt-0.5 truncate font-mono text-sm font-semibold text-ink-primary tabular-nums">
+                ↓{formatBytes(traffic?.session_down ?? 0)} ↑
+                {formatBytes(traffic?.session_up ?? 0)}
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
 
       <section className="space-y-4 rounded-xl border border-border bg-surface p-4 sm:p-5">
         <div className="flex items-center justify-between gap-2">
