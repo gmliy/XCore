@@ -6,6 +6,28 @@ use crate::error::AppResult;
 use crate::models::{AppSettings, CoreType, ProxyNode};
 use std::path::Path;
 
+/// Split user-defined routing entries into `(domains, cidrs)`.
+/// Entries containing `/` or `:` are treated as IP/CIDR (IPv4 CIDR, IPv4 or
+/// IPv6 address); everything else is treated as a domain name. Empty entries
+/// are dropped. Used by every core generator so custom rules stay consistent
+/// across sing-box / mihomo / xray.
+pub fn split_rule_entries(rules: &[String]) -> (Vec<String>, Vec<String>) {
+    let mut domains = Vec::new();
+    let mut cidrs = Vec::new();
+    for rule in rules {
+        let trimmed = rule.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        if trimmed.contains('/') || trimmed.contains(':') {
+            cidrs.push(trimmed.to_string());
+        } else {
+            domains.push(trimmed.to_string());
+        }
+    }
+    (domains, cidrs)
+}
+
 pub struct GeneratedConfig {
     pub content: String,
     pub extension: &'static str,

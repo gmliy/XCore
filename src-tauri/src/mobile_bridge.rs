@@ -6,6 +6,7 @@ pub fn start_mobile_vpn<R: Runtime>(
     app: &AppHandle<R>,
     config_json: String,
     ipv6_enabled: bool,
+    bypass_apps: Vec<String>,
 ) -> AppResult<VpnStatus> {
     app.xcore_vpn()
         .start_vpn(VpnStartArgs {
@@ -13,6 +14,7 @@ pub fn start_mobile_vpn<R: Runtime>(
             core_name: "libbox".to_string(),
             ipv6_enabled,
             memory_limit_mb: 32,
+            bypass_apps,
         })
         .map_err(|e| AppError::Core(format!("移动端 VPN 启动失败: {}", e)))
 }

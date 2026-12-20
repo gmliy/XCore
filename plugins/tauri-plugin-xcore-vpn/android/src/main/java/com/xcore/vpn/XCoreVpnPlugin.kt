@@ -19,6 +19,7 @@ class StartVpnArgs {
     var coreName: String = "libbox"
     var ipv6Enabled: Boolean = true
     var memoryLimitMb: Int = 32
+    var bypassApps: List<String> = emptyList()
 }
 
 @TauriPlugin
@@ -71,6 +72,10 @@ class XCoreVpnPlugin(private val activity: Activity) : Plugin(activity) {
             putExtra(XCoreVpnService.EXTRA_CONFIG_JSON, args.configJson)
             putExtra(XCoreVpnService.EXTRA_CORE_NAME, args.coreName)
             putExtra(XCoreVpnService.EXTRA_IPV6, args.ipv6Enabled)
+            putStringArrayListExtra(
+                XCoreVpnService.EXTRA_BYPASS_APPS,
+                ArrayList(args.bypassApps)
+            )
         }
         ContextCompat.startForegroundService(activity, intent)
     }

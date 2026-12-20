@@ -15,6 +15,8 @@ pub enum AppError {
     Security(String),
     #[error("系统代理错误: {0}")]
     SysProxy(String),
+    #[error("检查更新失败: {0}")]
+    Update(String),
     #[error("IO 错误: {0}")]
     Io(#[from] std::io::Error),
     #[error("网络请求错误: {0}")]

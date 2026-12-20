@@ -19,6 +19,49 @@ pub fn build_xray_config(node: &ProxyNode, settings: &AppSettings) -> AppResult<
         "outboundTag": "direct"
     })];
 
+    // User-defined rules take precedence over the built-in geo routing and
+    // the per-mode catch-all rules. Xray domain matchers use the `domain:`
+    // prefix (matches the domain and all its subdomains); the `ip` field
+    // accepts CIDR notation directly.
+    let (direct_domains, direct_cidrs) =
+        crate::config_gen::split_rule_entries(&settings.direct_rules);
+    let (proxy_domains, proxy_cidrs) =
+        crate::config_gen::split_rule_entries(&settings.proxy_rules);
+    if !direct_domains.is_empty() {
+        rules.push(json!({
+            "type": "field",
+            "domain": direct_domains
+                .iter()
+                .map(|d| format!("domain:{}", d))
+                .collect::<Vec<_>>(),
+            "outboundTag": "direct"
+        }));
+    }
+    if !direct_cidrs.is_empty() {
+        rules.push(json!({
+            "type": "field",
+            "ip": direct_cidrs,
+            "outboundTag": "direct"
+        }));
+    }
+    if !proxy_domains.is_empty() {
+        rules.push(json!({
+            "type": "field",
+            "domain": proxy_domains
+                .iter()
+                .map(|d| format!("domain:{}", d))
+                .collect::<Vec<_>>(),
+            "outboundTag": "proxy"
+        }));
+    }
+    if !proxy_cidrs.is_empty() {
+        rules.push(json!({
+            "type": "field",
+            "ip": proxy_cidrs,
+            "outboundTag": "proxy"
+        }));
+    }
+
     match settings.proxy_mode {
         ProxyMode::Rule => {
             rules.push(json!({

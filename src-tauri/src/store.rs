@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 /// Internal persistence wrapper that retains credentials on disk (never serialized to IPC).
 #[derive(Debug, Clone, Serialize, Deserialize)]
-struct DiskNode {
+pub(crate) struct DiskNode {
     id: String,
     name: String,
     protocol: String,
@@ -38,7 +38,7 @@ struct DiskNode {
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
-struct DiskState {
+pub(crate) struct DiskState {
     settings: crate::models::AppSettings,
     subscriptions: Vec<StoredSubscription>,
     nodes: Vec<DiskNode>,
@@ -157,5 +157,43 @@ impl StateStore {
         }
         std::fs::rename(&tmp, &self.path)?;
         Ok(())
+    }
+
+    /// Serialize the complete state (settings, subscriptions with real URLs,
+    /// nodes including credentials) for a user-initiated backup file.
+    pub fn export_backup(state: &crate::models::PersistedState) -> AppResult<String> {
+        let disk = DiskState {
+            settings: state.settings.clone(),
+            subscriptions: state.subscriptions.clone(),
+            nodes: state.nodes.iter().map(DiskNode::from).collect(),
+        };
+        let backup = serde_json::json!({
+            "backup_version": 1u32,
+            "exported_at": chrono::Local::now().to_rfc3339(),
+            "state": disk,
+        });
+        Ok(serde_json::to_string_pretty(&backup)?)
+    }
+
+    /// Parse a backup file (wrapped `{"state": ...}` or a bare disk state)
+    /// back into a `PersistedState` ready to be stored and applied.
+    pub fn parse_backup(raw: &str) -> AppResult<PersistedState> {
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            return Err(crate::error::AppError::InvalidConfig(
+                "备份文件内容为空".into(),
+            ));
+        }
+        let value: serde_json::Value = serde_json::from_str(trimmed)?;
+        let disk: DiskState = if let Some(inner) = value.get("state") {
+            serde_json::from_value(inner.clone())?
+        } else {
+            serde_json::from_value(value)?
+        };
+        Ok(PersistedState {
+            settings: disk.settings,
+            subscriptions: disk.subscriptions,
+            nodes: disk.nodes.into_iter().map(ProxyNode::from).collect(),
+        })
     }
 }

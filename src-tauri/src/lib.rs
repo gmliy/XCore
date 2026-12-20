@@ -122,6 +122,8 @@ fn seed_bundled_cores(app: &tauri::AppHandle) {
 pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_os::init())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_xcore_vpn::init())
         .setup(|app| {
             let app_data_dir = app
@@ -188,6 +190,11 @@ pub fn run() {
             commands::install_tun_privilege_service,
             commands::get_recent_logs,
             commands::clear_logs,
+            commands::get_traffic,
+            commands::get_app_version,
+            commands::check_for_updates,
+            commands::export_config_backup,
+            commands::import_config_backup,
         ])
         .build(tauri::generate_context!())
         .expect("error while building XCore application");

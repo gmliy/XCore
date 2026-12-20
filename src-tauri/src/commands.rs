@@ -11,9 +11,9 @@ use crate::core::{resolve_core, CoreManager};
 use crate::error::{AppError, AppResult};
 use crate::mobile_bridge;
 use crate::models::{
-    AppSettings, CoreBinaryStatus, CoreSelectionMode, CoreType, LatencyResult, LogEntry,
-    PersistedState, PrivilegeStatus, ProxyMode, ProxyNode, RuntimeStatus, SourceFormat,
-    StoredSubscription, SubscriptionView,
+    AppSettings, BackupExport, BackupSummary, CoreBinaryStatus, CoreSelectionMode, CoreType,
+    LatencyResult, LogEntry, PersistedState, PrivilegeStatus, ProxyMode, ProxyNode, RuntimeStatus,
+    SourceFormat, StoredSubscription, SubscriptionView, TrafficStats, UpdateInfo,
 };
 use crate::security::{generate_clash_api_secret, mask_subscription_url, redact_sensitive_text};
 use crate::store::StateStore;
@@ -25,7 +25,7 @@ use std::net::TcpListener;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::net::TcpStream;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 use tokio::sync::mpsc;
@@ -46,6 +46,10 @@ pub struct AppState {
     pub last_error: Mutex<Option<String>>,
     pub mobile_connected: Mutex<bool>,
     pub mobile_network_type: Mutex<String>,
+    /// Live traffic counters fed by the Clash API `/traffic` poller.
+    pub traffic_state: Mutex<TrafficStats>,
+    /// Handle of the running traffic poller so disconnect can abort it.
+    pub traffic_task: Mutex<Option<tokio::task::JoinHandle<()>>>,
 }
 
 impl AppState {
@@ -67,6 +71,8 @@ impl AppState {
             last_error: Mutex::new(None),
             mobile_connected: Mutex::new(false),
             mobile_network_type: Mutex::new("wifi".to_string()),
+            traffic_state: Mutex::new(TrafficStats::default()),
+            traffic_task: Mutex::new(None),
         })
     }
 
@@ -216,10 +222,17 @@ impl AppState {
 
         #[cfg(any(target_os = "android", target_os = "ios"))]
         {
+            let bypass_apps: Vec<String> = settings
+                .bypass_apps
+                .iter()
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+                .collect();
             let status = mobile_bridge::start_mobile_vpn(
                 app,
                 generated.content,
                 settings.ipv6_enabled,
+                bypass_apps,
             )?;
             *self.mobile_connected.lock().await = status.connected;
             *self.mobile_network_type.lock().await = status.network_type;
@@ -275,6 +288,26 @@ impl AppState {
             *self.clash_api_secret.lock().await = generated.clash_api_secret;
             *self.connected_since.lock().await = Some(Instant::now());
 
+            // Reset per-session traffic counters and start polling the core's
+            // Clash API `/traffic` endpoint (sing-box streams NDJSON deltas,
+            // mihomo answers with a single JSON object - both are handled by
+            // the same line-based reader). Xray has no Clash API: counters
+            // simply stay at zero instead of showing fabricated numbers.
+            let poller_secret = self.clash_api_secret.lock().await.clone();
+            {
+                let mut traffic = self.traffic_state.lock().await;
+                *traffic = TrafficStats::default();
+            }
+            if let (Some(port), Some(secret)) = (generated.clash_api_port, poller_secret) {
+                let handle = app.clone();
+                let task = tokio::spawn(run_traffic_poller(handle, port, secret));
+                let mut slot = self.traffic_task.lock().await;
+                if let Some(old) = slot.take() {
+                    old.abort();
+                }
+                *slot = Some(task);
+            }
+
             if settings.system_proxy_enabled {
                 let http_port = if target_core == CoreType::Xray {
                     settings.mixed_port.saturating_add(1)
@@ -315,6 +348,15 @@ impl AppState {
         *self.connected_since.lock().await = None;
         *self.clash_api_port.lock().await = None;
         *self.clash_api_secret.lock().await = None;
+
+        if let Some(task) = self.traffic_task.lock().await.take() {
+            task.abort();
+        }
+        {
+            let mut traffic = self.traffic_state.lock().await;
+            *traffic = TrafficStats::default();
+        }
+        let _ = app.emit("xcore://traffic", &TrafficStats::default());
 
         self.push_log(Some(app), "INFO", "core", "代理已停止并清理系统设置")
             .await;
@@ -981,4 +1023,247 @@ pub async fn get_recent_logs(state: State<'_, AppState>) -> AppResult<Vec<LogEnt
 pub async fn clear_logs(state: State<'_, AppState>) -> AppResult<()> {
     state.logs.lock().await.clear();
     Ok(())
+}
+
+#[derive(serde::Deserialize)]
+struct TrafficSample {
+    up: i64,
+    down: i64,
+}
+
+/// Consume one NDJSON line from the Clash API `/traffic` endpoint, fold it
+/// into the session counters and broadcast the snapshot to the frontend.
+async fn apply_traffic_sample(app: &AppHandle, line: &[u8]) {
+    let Ok(sample) = serde_json::from_slice::<TrafficSample>(line) else {
+        return;
+    };
+    let up = sample.up.max(0) as u64;
+    let down = sample.down.max(0) as u64;
+    let state = app.state::<AppState>();
+    let snapshot = {
+        let mut traffic = state.traffic_state.lock().await;
+        traffic.up_speed = up;
+        traffic.down_speed = down;
+        traffic.session_up = traffic.session_up.saturating_add(up);
+        traffic.session_down = traffic.session_down.saturating_add(down);
+        traffic.clone()
+    };
+    let _ = app.emit("xcore://traffic", &snapshot);
+}
+
+/// Desktop-only background poller for the core's Clash API traffic endpoint.
+///
+/// - sing-box: `GET /traffic` streams one `{"up":N,"down":N}` NDJSON line per
+///   second (bytes transferred in that second) until the core exits.
+/// - mihomo: `GET /traffic` answers with a single JSON object (instantaneous
+///   speed) and closes; we reconnect roughly every second to keep sampling.
+///
+/// The task is aborted from `disconnect()` and also exits on its own once the
+/// core is no longer running.
+async fn run_traffic_poller(app: AppHandle, port: u16, secret: String) {
+    use futures_util::StreamExt;
+
+    let url = format!("http://127.0.0.1:{}/traffic", port);
+    let client = match reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(2))
+        .user_agent("XCore/1.0")
+        .build()
+    {
+        Ok(client) => client,
+        Err(_) => return,
+    };
+
+    loop {
+        let running = {
+            let state = app.state::<AppState>();
+            state.core_manager.lock().await.is_running()
+        };
+        if !running {
+            break;
+        }
+
+        let response = match client.get(&url).bearer_auth(&secret).send().await {
+            Ok(resp) if resp.status().is_success() => resp,
+            _ => {
+                tokio::time::sleep(Duration::from_millis(800)).await;
+                continue;
+            }
+        };
+
+        let mut stream = response.bytes_stream();
+        let mut buf: Vec<u8> = Vec::with_capacity(256);
+        loop {
+            match stream.next().await {
+                Some(Ok(chunk)) => {
+                    buf.extend_from_slice(&chunk);
+                    while let Some(pos) = buf.iter().position(|b| *b == b'\n') {
+                        let line: Vec<u8> = buf.drain(..=pos).collect();
+                        apply_traffic_sample(&app, &line).await;
+                    }
+                }
+                // EOF (mihomo single-shot or core exited) or stream error.
+                _ => break,
+            }
+        }
+        // Trailing sample without a newline terminator (mihomo response).
+        if !buf.is_empty() {
+            apply_traffic_sample(&app, &buf).await;
+        }
+        tokio::time::sleep(Duration::from_millis(800)).await;
+    }
+}
+
+#[tauri::command]
+pub async fn get_traffic(state: State<'_, AppState>) -> AppResult<TrafficStats> {
+    Ok(state.traffic_state.lock().await.clone())
+}
+
+#[tauri::command]
+pub async fn get_app_version(app: AppHandle) -> AppResult<String> {
+    Ok(app.package_info().version.to_string())
+}
+
+#[tauri::command]
+pub async fn check_for_updates(app: AppHandle) -> AppResult<UpdateInfo> {
+    let current = app.package_info().version.clone();
+    let client = reqwest::Client::builder()
+        .user_agent(format!("XCore/{}", current))
+        .timeout(Duration::from_secs(15))
+        .build()?;
+    let resp = client
+        .get("https://api.github.com/repos/gmliy/XCore/releases/latest")
+        .header("Accept", "application/vnd.github+json")
+        .send()
+        .await?;
+    if !resp.status().is_success() {
+        return Err(AppError::Update(format!("HTTP {}", resp.status())));
+    }
+    let body: serde_json::Value = resp.json().await?;
+    let tag = body
+        .get("tag_name")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    if tag.is_empty() {
+        return Err(AppError::Update("GitHub 未返回 tag_name".into()));
+    }
+    let release_url = body
+        .get("html_url")
+        .and_then(|v| v.as_str())
+        .unwrap_or("https://github.com/gmliy/XCore/releases/latest")
+        .to_string();
+    let latest_str = tag.trim_start_matches(['v', 'V']);
+    let update_available = match semver::Version::parse(latest_str) {
+        Ok(latest) => latest > current,
+        Err(_) => false,
+    };
+    Ok(UpdateInfo {
+        current_version: current.to_string(),
+        latest_version: tag,
+        update_available,
+        release_url,
+    })
+}
+
+/// Export the complete configuration (settings, subscriptions with real URLs
+/// and nodes including credentials) to a user-chosen path. Defaults to
+/// `<app_data_dir>/backups/` when no path is supplied. Logs never contain
+/// secrets - only element counts.
+#[tauri::command]
+pub async fn export_config_backup(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    path: Option<String>,
+) -> AppResult<BackupExport> {
+    let json = {
+        let persisted = state.persisted.lock().await;
+        StateStore::export_backup(&persisted)?
+    };
+
+    let target = match path.map(|p| p.trim().to_string()) {
+        Some(p) if !p.is_empty() => PathBuf::from(p),
+        _ => {
+            let dir = state.app_data_dir.join("backups");
+            std::fs::create_dir_all(&dir)?;
+            dir.join(format!(
+                "xcore-backup-{}.json",
+                Local::now().format("%Y%m%d-%H%M%S")
+            ))
+        }
+    };
+    if let Some(parent) = target.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(&target, json.as_bytes())?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o600));
+    }
+
+    let (subscriptions, nodes) = {
+        let persisted = state.persisted.lock().await;
+        (persisted.subscriptions.len(), persisted.nodes.len())
+    };
+    state
+        .push_log(
+            Some(&app),
+            "INFO",
+            "backup",
+            &format!(
+                "配置备份已导出（{} 个订阅 · {} 个节点）",
+                subscriptions, nodes
+            ),
+        )
+        .await;
+    Ok(BackupExport {
+        path: target.display().to_string(),
+        bytes: json.len(),
+        subscriptions,
+        nodes,
+    })
+}
+
+/// Import a previously exported backup file, replace the persisted state and
+/// re-apply it (reconnects when currently connected).
+#[tauri::command]
+pub async fn import_config_backup(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    path: String,
+) -> AppResult<BackupSummary> {
+    let content = std::fs::read_to_string(&path)?;
+    let imported = StateStore::parse_backup(&content)?;
+    {
+        let mut persisted = state.persisted.lock().await;
+        *persisted = imported.clone();
+        state.store.save(&persisted)?;
+    }
+    let (subscriptions, nodes) = {
+        let persisted = state.persisted.lock().await;
+        (persisted.subscriptions.len(), persisted.nodes.len())
+    };
+    state
+        .push_log(
+            Some(&app),
+            "INFO",
+            "backup",
+            &format!(
+                "配置备份已导入（{} 个订阅 · {} 个节点）",
+                subscriptions, nodes
+            ),
+        )
+        .await;
+
+    if state.is_connected().await {
+        let _ = state.connect(&app).await;
+    } else {
+        let status = state.build_runtime_status().await;
+        let _ = app.emit("xcore://status", &status);
+    }
+    Ok(BackupSummary {
+        subscriptions,
+        nodes,
+    })
 }

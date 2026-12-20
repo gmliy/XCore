@@ -122,6 +122,16 @@ pub struct AppSettings {
     pub cn_dns: String,
     pub remote_dns: String,
     pub mixed_port: u16,
+    /// User-defined domains/CIDRs forced to go direct (takes precedence
+    /// over the built-in geo routing in every core).
+    #[serde(default)]
+    pub direct_rules: Vec<String>,
+    /// User-defined domains/CIDRs forced through the proxy outbound.
+    #[serde(default)]
+    pub proxy_rules: Vec<String>,
+    /// Android package names excluded from the VPN tunnel (per-app bypass).
+    #[serde(default)]
+    pub bypass_apps: Vec<String>,
 }
 
 impl Default for AppSettings {
@@ -137,8 +147,44 @@ impl Default for AppSettings {
             cn_dns: "https://223.5.5.5/dns-query".to_string(),
             remote_dns: "https://1.1.1.1/dns-query".to_string(),
             mixed_port: 7890,
+            direct_rules: Vec::new(),
+            proxy_rules: Vec::new(),
+            bypass_apps: Vec::new(),
         }
     }
+}
+
+/// Live traffic counters sourced from the desktop Clash API (`/traffic`).
+/// Speeds are bytes per second; session totals accumulate per connection
+/// session. All-zero means "no data yet" - never synthetic values.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct TrafficStats {
+    pub up_speed: u64,
+    pub down_speed: u64,
+    pub session_up: u64,
+    pub session_down: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UpdateInfo {
+    pub current_version: String,
+    pub latest_version: String,
+    pub update_available: bool,
+    pub release_url: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BackupExport {
+    pub path: String,
+    pub bytes: usize,
+    pub subscriptions: usize,
+    pub nodes: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BackupSummary {
+    pub subscriptions: usize,
+    pub nodes: usize,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

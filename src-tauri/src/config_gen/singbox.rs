@@ -188,6 +188,38 @@ pub fn build_singbox_config(
         json!({ "ip_is_private": true, "action": "route", "outbound": "direct" }),
     ];
 
+    // User-defined rules take precedence over the built-in geo routing:
+    // sing-box >= 1.12 route rules use `domain_suffix` / `ip_cidr` matchers
+    // with an explicit `action: "route"` + `outbound` pair.
+    let (direct_domains, direct_cidrs) =
+        crate::config_gen::split_rule_entries(&settings.direct_rules);
+    if !direct_domains.is_empty() || !direct_cidrs.is_empty() {
+        let mut rule = Map::new();
+        if !direct_domains.is_empty() {
+            rule.insert("domain_suffix".into(), json!(direct_domains));
+        }
+        if !direct_cidrs.is_empty() {
+            rule.insert("ip_cidr".into(), json!(direct_cidrs));
+        }
+        rule.insert("action".into(), json!("route"));
+        rule.insert("outbound".into(), json!("direct"));
+        route_rules.push(Value::Object(rule));
+    }
+    let (proxy_domains, proxy_cidrs) =
+        crate::config_gen::split_rule_entries(&settings.proxy_rules);
+    if !proxy_domains.is_empty() || !proxy_cidrs.is_empty() {
+        let mut rule = Map::new();
+        if !proxy_domains.is_empty() {
+            rule.insert("domain_suffix".into(), json!(proxy_domains));
+        }
+        if !proxy_cidrs.is_empty() {
+            rule.insert("ip_cidr".into(), json!(proxy_cidrs));
+        }
+        rule.insert("action".into(), json!("route"));
+        rule.insert("outbound".into(), json!("proxy"));
+        route_rules.push(Value::Object(rule));
+    }
+
     if settings.proxy_mode == ProxyMode::Rule {
         route_rules.push(json!({
             "rule_set": ["geosite-cn", "geoip-cn"],

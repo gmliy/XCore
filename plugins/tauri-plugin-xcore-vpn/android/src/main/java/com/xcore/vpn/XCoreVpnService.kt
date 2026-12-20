@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -25,6 +26,7 @@ class XCoreVpnService : VpnService() {
         const val EXTRA_CONFIG_JSON = "config_json"
         const val EXTRA_CORE_NAME = "core_name"
         const val EXTRA_IPV6 = "ipv6_enabled"
+        const val EXTRA_BYPASS_APPS = "bypass_apps"
         private const val CHANNEL_ID = "xcore_vpn_channel"
         private const val NOTIFICATION_ID = 1001
 
@@ -43,7 +45,8 @@ class XCoreVpnService : VpnService() {
                 val configJson = intent.getStringExtra(EXTRA_CONFIG_JSON) ?: return START_NOT_STICKY
                 val coreName = intent.getStringExtra(EXTRA_CORE_NAME) ?: "libbox"
                 val ipv6Enabled = intent.getBooleanExtra(EXTRA_IPV6, true)
-                startTunnel(configJson, coreName, ipv6Enabled)
+                val bypassApps = intent.getStringArrayListExtra(EXTRA_BYPASS_APPS) ?: arrayListOf()
+                startTunnel(configJson, coreName, ipv6Enabled, bypassApps)
             }
             ACTION_STOP -> {
                 stopTunnel()
@@ -59,7 +62,12 @@ class XCoreVpnService : VpnService() {
         super.onRevoke()
     }
 
-    private fun startTunnel(configJson: String, coreName: String, ipv6Enabled: Boolean) {
+    private fun startTunnel(
+        configJson: String,
+        coreName: String,
+        ipv6Enabled: Boolean,
+        bypassApps: List<String>
+    ) {
         stopTunnel()
         startForeground(NOTIFICATION_ID, buildForegroundNotification())
 
@@ -77,6 +85,19 @@ class XCoreVpnService : VpnService() {
 
         // Prevent routing loops by excluding XCore itself from VPN capture.
         runCatching { builder.addDisallowedApplication(packageName) }
+
+        // Per-app bypass: user-selected packages never enter the tunnel.
+        // Invalid or uninstalled package names raise NameNotFoundException
+        // and are skipped so a stale entry can never crash the service.
+        for (pkg in bypassApps) {
+            val trimmed = pkg.trim()
+            if (trimmed.isEmpty()) continue
+            try {
+                builder.addDisallowedApplication(trimmed)
+            } catch (_: PackageManager.NameNotFoundException) {
+                // Package not installed or invalid name: skip silently.
+            }
+        }
 
         val pfd = builder.establish()
             ?: throw IllegalStateException("Failed to establish Android VpnService TUN interface")

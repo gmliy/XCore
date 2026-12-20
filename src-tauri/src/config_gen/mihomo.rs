@@ -143,12 +143,43 @@ pub fn build_mihomo_config(
         Value::Sequence(vec![Value::Mapping(group)]),
     );
 
-    let rules = vec![
-        Value::String("GEOIP,PRIVATE,DIRECT,no-resolve".into()),
-        Value::String("GEOSITE,CN,DIRECT".into()),
-        Value::String("GEOIP,CN,DIRECT,no-resolve".into()),
-        Value::String("MATCH,PROXY".into()),
-    ];
+    // User-defined rules are placed above the built-in geo rules so they win
+    // (Clash rules are evaluated top-down). LAN private traffic stays first.
+    let (direct_domains, direct_cidrs) =
+        crate::config_gen::split_rule_entries(&settings.direct_rules);
+    let (proxy_domains, proxy_cidrs) =
+        crate::config_gen::split_rule_entries(&settings.proxy_rules);
+
+    let mut rules: Vec<Value> = vec![Value::String(
+        "GEOIP,PRIVATE,DIRECT,no-resolve".into(),
+    )];
+    for domain in &direct_domains {
+        rules.push(Value::String(format!(
+            "DOMAIN-SUFFIX,{},DIRECT",
+            domain
+        )));
+    }
+    for cidr in &direct_cidrs {
+        rules.push(Value::String(format!(
+            "IP-CIDR,{},DIRECT,no-resolve",
+            cidr
+        )));
+    }
+    for domain in &proxy_domains {
+        rules.push(Value::String(format!(
+            "DOMAIN-SUFFIX,{},PROXY",
+            domain
+        )));
+    }
+    for cidr in &proxy_cidrs {
+        rules.push(Value::String(format!(
+            "IP-CIDR,{},PROXY,no-resolve",
+            cidr
+        )));
+    }
+    rules.push(Value::String("GEOSITE,CN,DIRECT".into()));
+    rules.push(Value::String("GEOIP,CN,DIRECT,no-resolve".into()));
+    rules.push(Value::String("MATCH,PROXY".into()));
     root.insert(Value::String("rules".into()), Value::Sequence(rules));
 
     Ok(serde_yaml::to_string(&Value::Mapping(root))?)
