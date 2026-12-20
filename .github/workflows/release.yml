@@ -275,20 +275,13 @@ jobs:
             IPA=$(find src-tauri/gen/apple/build -name "*.ipa" | head -n1)
             cp "$IPA" "release-artifacts/XCore-${TAG}-ios-signed.ipa"
           else
-            cargo build --manifest-path src-tauri/Cargo.toml --target aarch64-apple-ios --release
-            XCODEPROJ=$(find src-tauri/gen/apple -maxdepth 1 -name "*.xcodeproj" | head -n1)
-            IOS_SCHEME=$(xcodebuild -list -project "$XCODEPROJ" | awk '/Schemes:/{flag=1;next} flag && /_iOS/{gsub(/^[ \t]+/,""); print; exit}')
-            xcodebuild \
-              -project "$XCODEPROJ" \
-              -scheme "$IOS_SCHEME" \
-              -configuration Release \
-              -sdk iphoneos \
-              -derivedDataPath src-tauri/gen/apple/build/DerivedData \
-              CODE_SIGN_IDENTITY="" \
-              CODE_SIGNING_REQUIRED=NO \
-              CODE_SIGNING_ALLOWED=NO \
-              build
-            APP_PATH=$(find src-tauri/gen/apple/build/DerivedData/Build/Products/Release-iphoneos -name "*.app" | head -n1)
+            npm run tauri ios build -- --archive-only --no-sign --ci
+            APP_PATH=$(find src-tauri/gen/apple/build -name "*.app" | head -n1)
+            if [ -z "$APP_PATH" ] || [ ! -d "$APP_PATH" ]; then
+              echo "No .app bundle found under src-tauri/gen/apple/build" >&2
+              exit 1
+            fi
+            echo "Found app bundle: $APP_PATH"
             mkdir -p /tmp/ipa-staging/Payload
             cp -R "$APP_PATH" /tmp/ipa-staging/Payload/
             (cd /tmp/ipa-staging && zip -r "${GITHUB_WORKSPACE}/release-artifacts/XCore-${TAG}-ios-unsigned.ipa" Payload)
