@@ -104,17 +104,23 @@ jobs:
           # an asset is uploaded; Xray additionally ships a .dgst file which we
           # cross-check against it (fail closed on mismatch).
           asset_field() {
-            printf '%s' "$json" | python3 -c 'import json,sys; d=json.load(sys.stdin); w=sys.argv[1].lower(); f=sys.argv[2]; print(next((a.get(f,"") for a in d["assets"] if a["name"].lower()==w), ""))' "$1" "$2"
+            # usage: asset_field <asset-name> <field> [json-on-stdin]; empty json re-fetches $REPO_LATEST
+            local want="$1" field="$2" json="${3:-}"
+            if [ -z "$json" ]; then
+              json=$(fetch_release "https://api.github.com/repos/${REPO_LATEST}/releases/latest")
+            fi
+            printf '%s' "$json" | python3 -c 'import json,sys; d=json.load(sys.stdin); w=sys.argv[1].lower(); f=sys.argv[2]; print(next((a.get(f,"") for a in d["assets"] if a["name"].lower()==w), ""))' "$want" "$field"
           }
           official_sha256() {
             local repo="$1" want="$2" digest=""
+            REPO_LATEST="$repo"
             local json; json=$(fetch_release "https://api.github.com/repos/${repo}/releases/latest")
             local tag; tag=$(printf '%s' "$json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"])')
-            local asset_url; asset_url=$(asset_field "$want" browser_download_url)
+            local asset_url; asset_url=$(asset_field "$want" browser_download_url "$json")
             [ -n "$asset_url" ] || { echo "asset $want not found in ${repo} ${tag}" >&2; return 1; }
-            digest=$(asset_field "$want" digest)
+            digest=$(asset_field "$want" digest "$json")
             case "$digest" in sha256:*) digest="${digest#sha256:}" ;; *) digest="" ;; esac
-            local dgst_url; dgst_url=$(asset_field "${want}.dgst" browser_download_url)
+            local dgst_url; dgst_url=$(asset_field "${want}.dgst" browser_download_url "$json")
             if [ -n "$dgst_url" ]; then
               local from_dgst
               from_dgst=$(curl -fsSL --retry 3 "$dgst_url" | awk 'toupper($1) ~ /^SHA2?-?256/ {print $2}' | head -n1)
@@ -126,17 +132,18 @@ jobs:
             [ -n "$digest" ] || { echo "no official sha256 for ${repo} ${want}" >&2; return 1; }
             printf '%s\n' "$tag" "$digest"
           }
-          pick_asset() {
-            printf '%s' "$1" | python3 -c 'import json,sys,re; d=json.load(sys.stdin); e=sys.argv[1]; print(next((a["name"] for a in d["assets"] if eval(e)), ""))' "$2"
-          }
 
           echo "== sing-box =="
           SB_JSON=$(fetch_release "https://api.github.com/repos/SagerNet/sing-box/releases/latest")
           SB_TAG=$(printf '%s' "$SB_JSON" | python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"])')
-          SB_ASSET=$(pick_asset "$SB_JSON" "'darwin-'+arch in n and n.endswith('.tar.gz') and 'legacy' not in n")
+          SB_VER="${SB_TAG#v}"
+          SB_ASSET="sing-box-${SB_VER}-darwin-${ARCH}.tar.gz"
+          SB_URL=$(asset_field "$SB_ASSET" browser_download_url <<<"$SB_JSON")
+          [ -n "$SB_URL" ] || { echo "asset ${SB_ASSET} not found in ${SB_TAG}" >&2; exit 1; }
           echo "sing-box ${SB_TAG} -> ${SB_ASSET}"
-          curl -fsSL --retry 3 -o "$work/sb.tgz" "https://github.com/SagerNet/sing-box/releases/download/${SB_TAG}/${SB_ASSET}"
-          read -r _ SB_SHA <<<"$(official_sha256 SagerNet/sing-box "$SB_ASSET")"
+          curl -fsSL --retry 3 -o "$work/sb.tgz" "$SB_URL"
+          SB_SHA=$(asset_field "$SB_ASSET" digest <<<"$SB_JSON")
+          case "$SB_SHA" in sha256:*) SB_SHA="${SB_SHA#sha256:}" ;; *) echo "no official sha256 for ${SB_ASSET}" >&2; exit 1 ;; esac
           echo "$SB_SHA  ${SB_ASSET}" | (cd "$work" && shasum -a 256 -c -)
           tar -xzf "$work/sb.tgz" -C "$work"
           find "$work" -type f -name sing-box -maxdepth 3 -exec cp {} src-tauri/resources/cores/singbox/ \;
@@ -145,11 +152,13 @@ jobs:
           echo "== mihomo =="
           MH_JSON=$(fetch_release "https://api.github.com/repos/MetaCubeX/mihomo/releases/latest")
           MH_TAG=$(printf '%s' "$MH_JSON" | python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"])')
-          MH_ASSET=$(pick_asset "$MH_JSON" "re.match(r'mihomo-darwin-'+arch+r'-v[0-9.]+[.]gz$', n) and 'go1' not in n and 'compatible' not in n")
+          MH_ASSET="mihomo-darwin-${ARCH}-${MH_TAG}.gz"
+          MH_URL=$(asset_field "$MH_ASSET" browser_download_url <<<"$MH_JSON")
+          [ -n "$MH_URL" ] || { echo "asset ${MH_ASSET} not found in ${MH_TAG}" >&2; exit 1; }
           echo "mihomo ${MH_TAG} -> ${MH_ASSET}"
-          curl -fsSL --retry 3 -o "$work/mihomo.gz" "https://github.com/MetaCubeX/mihomo/releases/download/${MH_TAG}/${MH_ASSET}"
-          MH_SHA=$(printf '%s' "$MH_JSON" | python3 -c 'import json,sys; d=json.load(sys.stdin); w=sys.argv[1].lower(); print(next(((a.get("digest") or "").split(":",1)[1] if (a.get("digest") or "").startswith("sha256:") else "" for a in d["assets"] if a["name"].lower()==w), ""))' "$MH_ASSET")
-          [ -n "$MH_SHA" ] || { echo "no sha256 for mihomo ${MH_ASSET}" >&2; exit 1; }
+          curl -fsSL --retry 3 -o "$work/mihomo.gz" "$MH_URL"
+          MH_SHA=$(asset_field "$MH_ASSET" digest <<<"$MH_JSON")
+          case "$MH_SHA" in sha256:*) MH_SHA="${MH_SHA#sha256:}" ;; *) echo "no official sha256 for ${MH_ASSET}" >&2; exit 1 ;; esac
           echo "$MH_SHA  ${MH_ASSET}" | (cd "$work" && shasum -a 256 -c -)
           gunzip -c "$work/mihomo.gz" > src-tauri/resources/cores/mihomo/mihomo
           echo "${MH_SHA} ${MH_TAG}" > src-tauri/resources/cores/mihomo/mihomo.sha256
@@ -158,8 +167,10 @@ jobs:
           XR_JSON=$(fetch_release "https://api.github.com/repos/XTLS/Xray-core/releases/latest")
           XR_TAG=$(printf '%s' "$XR_JSON" | python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"])')
           if [ "$ARCH" = arm64 ]; then XR_ASSET=Xray-macos-arm64-v8a.zip; else XR_ASSET=Xray-macos-64.zip; fi
+          XR_URL=$(asset_field "$XR_ASSET" browser_download_url <<<"$XR_JSON")
+          [ -n "$XR_URL" ] || { echo "asset ${XR_ASSET} not found in ${XR_TAG}" >&2; exit 1; }
           echo "xray ${XR_TAG} -> ${XR_ASSET}"
-          curl -fsSL --retry 3 -o "$work/xray.zip" "https://github.com/XTLS/Xray-core/releases/download/${XR_TAG}/${XR_ASSET}"
+          curl -fsSL --retry 3 -o "$work/xray.zip" "$XR_URL"
           read -r _ XR_SHA <<<"$(official_sha256 XTLS/Xray-core "$XR_ASSET")"
           echo "$XR_SHA  ${XR_ASSET}" | (cd "$work" && shasum -a 256 -c -)
           unzip -j -o "$work/xray.zip" "xray" -d src-tauri/resources/cores/xray/
@@ -260,47 +271,58 @@ jobs:
 
           Write-Host "== sing-box =="
           $sb = Get-ReleaseJson "SagerNet/sing-box"
-          $sbAsset = Pick-Asset $sb { param($n)
-            $l = $n.ToLower()
-            $l -like "sing-box-*darwin-$arch.tar.gz" -and $l -notlike "*legacy*"
-          }
+          $sbVer = $sb.tag_name -replace '^v', ''
+          $sbAsset = "sing-box-$sbVer-windows-$arch.zip"
           Write-Host "sing-box $($sb.tag_name) -> $sbAsset"
-          $sbPath = Join-Path $work "sb.tgz"
-          Invoke-WebRequest -Uri "https://github.com/SagerNet/sing-box/releases/download/$($sb.tag_name)/$sbAsset" -OutFile $sbPath
-          $sbSha = Get-AssetDigest $sb $sbAsset
+          $sbAssetObj = $sb.assets | Where-Object { $_.name -ieq $sbAsset } | Select-Object -First 1
+          if (-not $sbAssetObj) { throw "asset $sbAsset not found in $($sb.tag_name)" }
+          $sbPath = Join-Path $work "sb.zip"
+          Invoke-WebRequest -Uri $sbAssetObj.browser_download_url -OutFile $sbPath
+          $sbSha = $sbAssetObj.digest
+          if (-not ($sbSha -and $sbSha.StartsWith("sha256:"))) { throw "no official sha256 digest for $sbAsset" }
+          $sbSha = $sbSha.Substring(7)
           Test-FileSha256 $sbPath $sbSha
-          tar -xzf $sbPath -C $work
-          $sbBin = Get-ChildItem -Path $work -Recurse -Filter "sing-box" -File |
-            Where-Object { $_.FullName -notlike "*cores*" } | Select-Object -First 1
-          Copy-Item $sbBin.FullName "src-tauri/resources/cores/singbox/sing-box"
+          $sbStage = Join-Path $work "sb-extract"
+          Expand-Archive -Path $sbPath -DestinationPath $sbStage -Force
+          $sbBin = Get-ChildItem -Path $sbStage -Recurse -Filter "sing-box.exe" -File | Select-Object -First 1
+          if (-not $sbBin) { throw "sing-box.exe not found inside $sbAsset" }
+          Copy-Item $sbBin.FullName "src-tauri/resources/cores/singbox/sing-box.exe"
           "$sbSha $($sb.tag_name)" | Set-Content -NoNewline -Encoding ascii "src-tauri/resources/cores/singbox/sing-box.sha256"
 
           Write-Host "== mihomo =="
           $mh = Get-ReleaseJson "MetaCubeX/mihomo"
-          $mhAsset = Pick-Asset $mh { param($n)
-            $l = $n.ToLower()
-            $l -match "^mihomo-darwin-$arch-v\d+\.\d+\.\d+\.gz$"
-          }
+          $mhAsset = "mihomo-windows-$arch-$($mh.tag_name).zip"
           Write-Host "mihomo $($mh.tag_name) -> $mhAsset"
-          $mhPath = Join-Path $work "mihomo.gz"
-          Invoke-WebRequest -Uri "https://github.com/MetaCubeX/mihomo/releases/download/$($mh.tag_name)/$mhAsset" -OutFile $mhPath
-          $mhSha = Get-AssetDigest $mh $mhAsset
+          $mhAssetObj = $mh.assets | Where-Object { $_.name -ieq $mhAsset } | Select-Object -First 1
+          if (-not $mhAssetObj) { throw "asset $mhAsset not found in $($mh.tag_name)" }
+          $mhPath = Join-Path $work "mihomo.zip"
+          Invoke-WebRequest -Uri $mhAssetObj.browser_download_url -OutFile $mhPath
+          $mhSha = $mhAssetObj.digest
+          if (-not ($mhSha -and $mhSha.StartsWith("sha256:"))) { throw "no official sha256 digest for $mhAsset" }
+          $mhSha = $mhSha.Substring(7)
           Test-FileSha256 $mhPath $mhSha
-          $out = [IO.File]::Create("src-tauri/resources/cores/mihomo/mihomo")
-          $gz = [IO.Compression.GzipStream]::new([IO.File]::OpenRead($mhPath), [IO.Compression.CompressionMode]::Decompress)
-          $gz.CopyTo($out); $gz.Dispose(); $out.Dispose()
+          $mhStage = Join-Path $work "mh-extract"
+          Expand-Archive -Path $mhPath -DestinationPath $mhStage -Force
+          $mhBin = Get-ChildItem -Path $mhStage -Recurse -Filter "mihomo-*.exe" -File | Select-Object -First 1
+          if (-not $mhBin) { throw "mihomo exe not found inside $mhAsset" }
+          Copy-Item $mhBin.FullName "src-tauri/resources/cores/mihomo/mihomo.exe"
           "$mhSha $($mh.tag_name)" | Set-Content -NoNewline -Encoding ascii "src-tauri/resources/cores/mihomo/mihomo.sha256"
 
           Write-Host "== xray =="
           $xr = Get-ReleaseJson "XTLS/Xray-core"
-          if ($arch -eq "arm64") { $xrAsset = "Xray-macos-arm64-v8a.zip" } else { $xrAsset = "Xray-macos-64.zip" }
+          $xrAsset = "Xray-windows-64.zip"
           Write-Host "xray $($xr.tag_name) -> $xrAsset"
+          $xrAssetObj = $xr.assets | Where-Object { $_.name -ieq $xrAsset } | Select-Object -First 1
+          if (-not $xrAssetObj) { throw "asset $xrAsset not found in $($xr.tag_name)" }
           $xrPath = Join-Path $work "xray.zip"
-          Invoke-WebRequest -Uri "https://github.com/XTLS/Xray-core/releases/download/$($xr.tag_name)/$xrAsset" -OutFile $xrPath
+          Invoke-WebRequest -Uri $xrAssetObj.browser_download_url -OutFile $xrPath
           $xrSha = Get-AssetDigest $xr $xrAsset
           Test-FileSha256 $xrPath $xrSha
-          Expand-Archive -Path $xrPath -DestinationPath (Join-Path $work "xray") -Force
-          Copy-Item (Join-Path $work "xray/xray") "src-tauri/resources/cores/xray/xray"
+          $xrStage = Join-Path $work "xray-extract"
+          Expand-Archive -Path $xrPath -DestinationPath $xrStage -Force
+          $xrBin = Get-ChildItem -Path $xrStage -Recurse -Filter "xray.exe" -File | Select-Object -First 1
+          if (-not $xrBin) { throw "xray.exe not found inside $xrAsset" }
+          Copy-Item $xrBin.FullName "src-tauri/resources/cores/xray/xray.exe"
           "$xrSha $($xr.tag_name)" | Set-Content -NoNewline -Encoding ascii "src-tauri/resources/cores/xray/xray.sha256"
 
           Write-Host "== bundled cores summary =="
