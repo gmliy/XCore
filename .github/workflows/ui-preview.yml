@@ -66,6 +66,10 @@ jobs:
               cn_dns: "https://223.5.5.5/dns-query",
               remote_dns: "https://1.1.1.1/dns-query",
               mixed_port: 7890,
+              // 预览示例：自定义分流规则与分应用绕过
+              direct_rules: ["direct-preview.example", "192.168.100.0/24"],
+              proxy_rules: ["proxy-preview.example"],
+              bypass_apps: [],
             };
             const runtime = {
               connected: true,
@@ -280,6 +284,16 @@ jobs:
                         return data.cores.map((c) => ({ ...c }));
                       case "get_privilege_status":
                         return { ...data.privilege };
+                      case "get_traffic":
+                        // 预览示例：实时网速与本次流量
+                        return {
+                          up_speed: 18432,
+                          down_speed: 356512,
+                          session_up: 2621440,
+                          session_down: 78643200,
+                        };
+                      case "get_app_version":
+                        return "0.2.0";
                       default:
                         console.warn(`[ui-preview] unhandled mock invoke: ${cmd}`);
                         return null;
@@ -357,6 +371,17 @@ jobs:
             });
             console.log("Saved desktop-cores.png (1200x780)");
 
+            await desktopPage
+              .locator('nav[aria-label="主导航"] button', { hasText: "分流与 DNS" })
+              .click();
+            await desktopPage
+              .getByRole("heading", { name: "分流与 DNS 防泄漏" })
+              .waitFor();
+            await desktopPage.screenshot({
+              path: `${OUTPUT_DIR}/desktop-routing.png`,
+            });
+            console.log("Saved desktop-routing.png (1200x780)");
+
             await desktopContext.close();
 
             // Mobile: 375x812 iPhone-like viewport
@@ -401,6 +426,19 @@ jobs:
               path: `${OUTPUT_DIR}/mobile-subscriptions.png`,
             });
             console.log("Saved mobile-subscriptions.png (375x812)");
+
+            await mobilePage
+              .locator('nav[aria-label="底部导航"] button')
+              .filter({ hasText: /^分流$/ })
+              .click();
+            await mobilePage
+              .getByRole("heading", { name: "分流与 DNS 防泄漏" })
+              .waitFor();
+            await checkMobileOverflow(mobilePage, "分流与 DNS 页");
+            await mobilePage.screenshot({
+              path: `${OUTPUT_DIR}/mobile-routing.png`,
+            });
+            console.log("Saved mobile-routing.png (375x812)");
 
             await mobileContext.close();
           } finally {
