@@ -365,7 +365,11 @@ jobs:
               .click();
             await desktopPage.getByRole("heading", { name: "节点列表" }).waitFor();
             await desktopPage.getByText("预览示例 · 香港 IPLC 01").waitFor();
-            await desktopPage.getByText("HYSTERIA2", { exact: true }).waitFor();
+            // 协议标签渲染校验：限定在节点行内，避免与协议筛选下拉的 option 冲突
+            await desktopPage
+              .locator("div.divide-y > div", { hasText: "预览示例 · 东京 BGP 02" })
+              .getByText("HYSTERIA2", { exact: true })
+              .waitFor();
             await desktopPage.screenshot({
               path: `${OUTPUT_DIR}/desktop-nodes.png`,
             });
