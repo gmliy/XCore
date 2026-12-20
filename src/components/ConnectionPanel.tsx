@@ -119,10 +119,12 @@ export function ConnectionPanel({
             type="button"
             disabled={busy}
             onClick={onToggleConnect}
-            className={`inline-flex h-[42px] md:h-9 w-full sm:w-auto shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full px-6 md:px-4 text-sm md:text-[13px] font-medium transition duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black/25 focus-visible:ring-offset-2 disabled:opacity-40 disabled:active:scale-100 ${
+            className={`inline-flex h-[42px] md:h-9 w-full sm:w-auto shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border px-6 md:px-4 text-sm md:text-[13px] font-medium transition duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black/25 focus-visible:ring-offset-2 disabled:opacity-40 disabled:active:scale-100 ${
               status.connected
-                ? "bg-[#F2F2F7] text-[#1D1D1F] hover:bg-[#E5E5EA]"
-                : "bg-accent text-white hover:bg-accent-hover"
+                ? // 已连接「断开」：清爽浅灰底黑字 + 发丝边框（桌面/手机一致）
+                  "border-black/[0.06] bg-[#F2F2F7] text-[#1D1D1F] hover:bg-[#E5E5EA]"
+                : // 未连接「连接」：纯黑底白字
+                  "border-transparent bg-[#111111] text-white hover:bg-[#2C2C2E]"
             }`}
           >
             {status.connected && (

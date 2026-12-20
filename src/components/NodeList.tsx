@@ -90,7 +90,7 @@ export function NodeList({
             onChange={(e) => setQuery(e.target.value)}
             placeholder="搜索节点"
             aria-label="搜索节点"
-            className="w-full h-10 md:h-8 pl-10 pr-3 rounded-xl bg-canvas text-sm text-ink-primary placeholder:text-ink-muted transition focus:outline-none focus:bg-white focus:ring-2 focus:ring-black/15"
+            className="w-full h-10 md:h-8 pl-10 pr-3 rounded-xl bg-white border border-black/[0.06] shadow-[0_1px_2px_rgba(0,0,0,0.03)] text-sm text-ink-primary placeholder:text-ink-muted transition focus:outline-none focus:ring-2 focus:ring-black/15"
           />
         </div>
 
@@ -99,7 +99,7 @@ export function NodeList({
             value={protocolFilter}
             onChange={(e) => setProtocolFilter(e.target.value)}
             aria-label="按协议筛选"
-            className="w-full sm:w-auto h-10 md:h-8 pl-3.5 pr-9 rounded-xl bg-canvas text-sm text-ink-primary appearance-none transition focus:outline-none focus:bg-white focus:ring-2 focus:ring-black/15"
+            className="w-full sm:w-auto h-10 md:h-8 pl-3.5 pr-9 rounded-xl bg-white border border-black/[0.06] shadow-[0_1px_2px_rgba(0,0,0,0.03)] text-sm text-ink-primary appearance-none transition focus:outline-none focus:ring-2 focus:ring-black/15"
           >
             {protocols.map((p) => (
               <option key={p} value={p}>
@@ -156,11 +156,19 @@ export function NodeList({
                     className="h-3 w-[18px]"
                   />
 
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink-primary">
-                    {node.name}
+                  {/* 移动端（<md）：节点名独占第一行（占满剩余宽度，不再被协议标签挤断），
+                      完整协议标签紧凑地排在名字正下方第二行；
+                      桌面端（>=md）：容器 display:contents 让名字与协议标签回到同一行，
+                      保持清爽单行排布（协议标签始终只渲染一个，避免重复文本） */}
+                  <span className="flex min-w-0 flex-1 flex-col gap-1 md:contents">
+                    <span className="min-w-0 truncate text-sm font-medium text-ink-primary md:flex-1">
+                      {node.name}
+                    </span>
+                    <ProtocolTag
+                      protocol={node.protocol}
+                      className="self-start md:self-auto"
+                    />
                   </span>
-
-                  <ProtocolTag protocol={node.protocol} />
                 </button>
 
                 <button
