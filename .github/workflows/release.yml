@@ -174,7 +174,7 @@ jobs:
           [ -n "$XR_URL" ] || { echo "asset ${XR_ASSET} not found in ${XR_TAG}" >&2; exit 1; }
           echo "xray ${XR_TAG} -> ${XR_ASSET}"
           curl -fsSL --retry 3 -o "$work/xray.zip" "$XR_URL"
-          read -r _ XR_SHA <<<"$(official_sha256 XTLS/Xray-core "$XR_ASSET")"
+          XR_SHA=$(official_sha256 XTLS/Xray-core "$XR_ASSET" | tail -n1)
           echo "$XR_SHA  xray.zip" | (cd "$work" && shasum -a 256 -c -)
           unzip -j -o "$work/xray.zip" "xray" -d src-tauri/resources/cores/xray/
           echo "${XR_SHA} ${XR_TAG}" > src-tauri/resources/cores/xray/xray.sha256
