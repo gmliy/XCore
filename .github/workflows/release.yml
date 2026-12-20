@@ -104,8 +104,11 @@ jobs:
           # an asset is uploaded; Xray additionally ships a .dgst file which we
           # cross-check against it (fail closed on mismatch).
           asset_field() {
-            # usage: asset_field <asset-name> <field> [json-on-stdin]; empty json re-fetches $REPO_LATEST
+            # usage: asset_field <asset-name> <field> [json]; empty json re-fetches $REPO_LATEST
             local want="$1" field="$2" json="${3:-}"
+            if [ -z "$json" ]; then
+              json="$(cat)"
+            fi
             if [ -z "$json" ]; then
               json=$(fetch_release "https://api.github.com/repos/${REPO_LATEST}/releases/latest")
             fi
