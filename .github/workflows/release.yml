@@ -190,7 +190,7 @@ jobs:
         run: |
           mkdir -p release-artifacts
           DMG=$(find src-tauri/target/${{ matrix.target }}/release/bundle/dmg -name "*.dmg" | head -n1)
-          cp "$DMG" "release-artifacts/XCore-${{ needs.prepare-release.outputs.tag_name }}-macos-${{ matrix.arch_label }}.dmg"
+          cp "$DMG" "release-artifacts/XCore-macOS-${{ matrix.arch_label }}.dmg"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -338,12 +338,11 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path release-artifacts | Out-Null
-          $tag = "${{ needs.prepare-release.outputs.tag_name }}"
           Get-ChildItem "src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe" | ForEach-Object {
-            Copy-Item $_.FullName "release-artifacts/XCore-$tag-windows-x64-setup.exe"
+            Copy-Item $_.FullName "release-artifacts/XCore-Windows.exe"
           }
           Get-ChildItem "src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/*.msi" | ForEach-Object {
-            Copy-Item $_.FullName "release-artifacts/XCore-$tag-windows-x64.msi"
+            Copy-Item $_.FullName "release-artifacts/XCore-Windows.msi"
           }
 
       - uses: actions/upload-artifact@v4
@@ -463,8 +462,7 @@ jobs:
       - name: Collect Android APKs
         run: |
           mkdir -p release-artifacts
-          TAG="${{ needs.prepare-release.outputs.tag_name }}"
-          cp "${RUNNER_TEMP}/xcore-signed.apk" "release-artifacts/XCore-${TAG}-android-arm64-signed.apk"
+          cp "${RUNNER_TEMP}/xcore-signed.apk" "release-artifacts/XCore-Android.apk"
           ls -la release-artifacts
 
       - uses: actions/upload-artifact@v4
@@ -536,13 +534,12 @@ jobs:
           APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_DEVELOPMENT_TEAM || '0000000000' }}
         run: |
           mkdir -p release-artifacts
-          TAG="${{ needs.prepare-release.outputs.tag_name }}"
           npm run build
           npm run tauri ios init -- --ci
           if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
             npm run tauri ios build -- --export-method app-store-connect
             IPA=$(find src-tauri/gen/apple/build -name "*.ipa" | head -n1)
-            cp "$IPA" "release-artifacts/XCore-${TAG}-ios-signed.ipa"
+            cp "$IPA" "release-artifacts/XCore-iOS.ipa"
           else
             npm run tauri ios build -- --archive-only --no-sign --ci
             APP_PATH=$(find src-tauri/gen/apple/build -name "*.app" | head -n1)
@@ -553,7 +550,7 @@ jobs:
             echo "Found app bundle: $APP_PATH"
             mkdir -p /tmp/ipa-staging/Payload
             cp -R "$APP_PATH" /tmp/ipa-staging/Payload/
-            (cd /tmp/ipa-staging && zip -r "${GITHUB_WORKSPACE}/release-artifacts/XCore-${TAG}-ios-unsigned.ipa" Payload)
+            (cd /tmp/ipa-staging && zip -r "${GITHUB_WORKSPACE}/release-artifacts/XCore-iOS.ipa" Payload)
           fi
 
       - uses: actions/upload-artifact@v4
