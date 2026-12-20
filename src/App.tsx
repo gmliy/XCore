@@ -392,7 +392,7 @@ export default function App() {
           <div className="flex items-center gap-2">
             <span
               className={`h-2.5 w-2.5 rounded-full ${
-                status.connected ? "bg-accent" : "bg-border-strong"
+                status.connected ? "bg-status-connected" : "bg-status-idle"
               }`}
               aria-hidden="true"
             />
@@ -409,7 +409,7 @@ export default function App() {
           {actionError && (
             <div
               role="alert"
-              className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
+              className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-border bg-surface-subtle px-3.5 py-2.5 text-sm text-ink-primary"
             >
               <div className="flex items-center gap-2 min-w-0">
                 <AlertCircle
@@ -424,7 +424,7 @@ export default function App() {
                 type="button"
                 onClick={() => setActionError(null)}
                 aria-label="关闭错误提示"
-                className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] -my-2 -mr-2 rounded-md text-red-700 hover:bg-red-100 shrink-0"
+                className="inline-flex min-h-[44px] min-w-[44px] shrink-0 -my-2 -mr-2 items-center justify-center rounded-md text-ink-secondary hover:bg-surface-hover"
               >
                 <X size={16} strokeWidth={1.5} aria-hidden="true" />
               </button>

@@ -38,12 +38,12 @@ export function Sidebar({
   activeCore,
 }: SidebarProps) {
   return (
-    <aside className="hidden md:flex md:w-[240px] md:shrink-0 flex-col border-r border-border bg-surface-subtle select-none">
+    <aside className="hidden md:flex md:w-[240px] md:shrink-0 flex-col border-r border-border bg-surface select-none">
       <div className="flex items-center justify-between px-5 h-14 border-b border-border bg-surface">
         <div className="flex items-center gap-2.5">
           <span
             className={`h-2.5 w-2.5 rounded-full transition-colors duration-150 ${
-              connected ? "bg-accent" : "bg-border-strong"
+              connected ? "bg-status-connected" : "bg-status-idle"
             }`}
             aria-hidden="true"
           />
@@ -65,10 +65,10 @@ export function Sidebar({
               key={item.id}
               type="button"
               onClick={() => onSelect(item.id)}
-              className={`w-full flex items-center gap-3 px-3 min-h-[40px] rounded-lg text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+              className={`w-full flex items-center gap-3 px-3 min-h-[40px] rounded-lg text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                 isActive
-                  ? "bg-surface text-accent border border-border"
-                  : "text-ink-secondary hover:bg-surface-hover hover:text-ink-primary border border-transparent"
+                  ? "bg-surface-subtle text-ink-primary font-semibold border border-border"
+                  : "text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary font-medium border border-transparent"
               }`}
               aria-current={isActive ? "page" : undefined}
             >

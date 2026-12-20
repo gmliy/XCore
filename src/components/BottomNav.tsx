@@ -35,12 +35,14 @@ export function BottomNav({ activeTab, onSelect }: BottomNavProps) {
               key={item.id}
               type="button"
               onClick={() => onSelect(item.id)}
-              className={`flex flex-col items-center justify-center min-h-[52px] min-w-[44px] py-1.5 gap-1 text-[11px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${
-                isActive ? "text-accent" : "text-ink-muted"
+              className={`flex flex-col items-center justify-center min-h-[52px] min-w-[44px] py-1.5 gap-1 text-[11px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${
+                isActive
+                  ? "text-ink-primary font-semibold"
+                  : "text-ink-muted font-medium"
               }`}
               aria-current={isActive ? "page" : undefined}
             >
-              <Icon size={18} strokeWidth={1.5} aria-hidden="true" />
+              <Icon size={18} strokeWidth={isActive ? 2 : 1.5} aria-hidden="true" />
               <span>{item.label}</span>
             </button>
           );

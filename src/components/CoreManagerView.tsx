@@ -59,7 +59,7 @@ export function CoreManagerView({
                     {meta.title}
                   </span>
                   {item.installed && (
-                    <span className="inline-flex items-center gap-1 text-xs text-accent">
+                    <span className="inline-flex items-center gap-1 text-xs font-medium text-ink-primary">
                       <CheckCircle2 size={14} strokeWidth={1.5} />
                       <span>
                         {item.sha256_verified ? "已校验" : "已就绪"}
@@ -77,7 +77,7 @@ export function CoreManagerView({
                 type="button"
                 disabled={downloading}
                 onClick={() => onDownloadCore(item.core)}
-                className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-lg border border-border bg-surface-subtle text-sm font-medium text-ink-primary hover:bg-surface-hover disabled:opacity-50 shrink-0"
+                className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-border bg-surface px-4 text-sm font-medium text-ink-primary hover:bg-surface-subtle disabled:opacity-50"
               >
                 <Download size={16} strokeWidth={1.5} aria-hidden="true" />
                 <span>
@@ -97,7 +97,7 @@ export function CoreManagerView({
         <section className="rounded-xl border border-border bg-surface p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-sm font-semibold text-ink-primary">
-              <ShieldCheck size={18} strokeWidth={1.5} className="text-accent" />
+              <ShieldCheck size={18} strokeWidth={1.5} className="text-ink-secondary" />
               <span>TUN 提权服务（{privilege.mechanism}）</span>
             </div>
             <p className="text-xs text-ink-secondary">
@@ -110,7 +110,7 @@ export function CoreManagerView({
             type="button"
             disabled={busyPrivilege}
             onClick={onInstallPrivilege}
-            className="inline-flex items-center justify-center min-h-[44px] px-4 rounded-lg bg-accent text-white text-sm font-medium hover:bg-accent-hover disabled:opacity-50 shrink-0"
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center whitespace-nowrap rounded-lg bg-accent px-4 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-50"
           >
             {busyPrivilege ? "安装中..." : "安装 / 修复提权服务"}
           </button>

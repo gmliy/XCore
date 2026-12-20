@@ -44,10 +44,10 @@ export function LogsView({ logs, onClear }: LogsViewProps) {
               <span
                 className={`shrink-0 font-semibold ${
                   entry.level === "ERROR"
-                    ? "text-red-600"
+                    ? "text-ink-primary"
                     : entry.level === "WARN"
-                    ? "text-amber-700"
-                    : "text-accent"
+                    ? "text-ink-secondary"
+                    : "text-ink-muted"
                 }`}
               >
                 [{entry.level}]

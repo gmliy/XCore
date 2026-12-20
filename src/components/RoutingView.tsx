@@ -45,7 +45,7 @@ export function RoutingView({
           type="button"
           disabled={busy}
           onClick={onDownloadRulesets}
-          className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-lg border border-border bg-surface text-sm font-medium text-ink-primary hover:bg-surface-subtle disabled:opacity-50"
+          className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-border bg-surface px-4 text-sm font-medium text-ink-primary hover:bg-surface-subtle disabled:opacity-50"
         >
           <Download size={16} strokeWidth={1.5} aria-hidden="true" />
           <span>更新规则集 (.srs)</span>
@@ -54,7 +54,7 @@ export function RoutingView({
 
       <form
         onSubmit={handleSave}
-        className="rounded-xl border border-border bg-surface p-5 space-y-4"
+        className="rounded-xl border border-border bg-surface p-4 sm:p-5 space-y-4"
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <label className="flex items-center justify-between rounded-lg border border-border bg-surface-subtle px-4 py-3 cursor-pointer">
@@ -158,13 +158,13 @@ export function RoutingView({
           />
         </div>
 
-        {notice && <p className="text-sm text-accent">{notice}</p>}
+        {notice && <p className="text-sm font-medium text-ink-primary">{notice}</p>}
 
         <div className="flex justify-end">
           <button
             type="submit"
             disabled={busy}
-            className="inline-flex items-center gap-2 min-h-[44px] px-4 rounded-lg bg-accent text-white text-sm font-medium hover:bg-accent-hover disabled:opacity-50"
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-accent px-4 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-50"
           >
             <Save size={16} strokeWidth={1.5} aria-hidden="true" />
             <span>保存配置</span>

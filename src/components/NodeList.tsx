@@ -13,8 +13,8 @@ interface NodeListProps {
 
 function latencyColor(ms: number | null): string {
   if (ms === null) return "text-ink-muted";
-  if (ms < 150) return "text-accent";
-  if (ms < 400) return "text-amber-700";
+  if (ms < 100) return "text-green-600";
+  if (ms <= 200) return "text-amber-600";
   return "text-red-600";
 }
 
@@ -64,7 +64,7 @@ export function NodeList({
           type="button"
           disabled={testingAll || nodes.length === 0}
           onClick={onTestAll}
-          className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-lg border border-border bg-surface text-sm font-medium text-ink-primary hover:bg-surface-subtle disabled:opacity-50"
+          className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-border bg-surface px-4 text-sm font-medium text-ink-primary hover:bg-surface-subtle disabled:opacity-50"
         >
           <Gauge size={16} strokeWidth={1.5} aria-hidden="true" />
           <span>{testingAll ? "测速中..." : "全部延迟测试"}</span>
@@ -110,20 +110,23 @@ export function NodeList({
             : "未找到匹配条件的节点。"}
         </div>
       ) : (
-        <div className="rounded-xl border border-border bg-surface divide-y divide-border overflow-hidden">
+        <div className="space-y-2">
           {filtered.map((node) => {
             const selected = node.id === activeNodeId;
             return (
               <div
                 key={node.id}
-                className={`flex items-center justify-between gap-3 px-4 py-3 transition-colors duration-150 ${
-                  selected ? "bg-accent-soft" : "hover:bg-surface-subtle"
+                className={`flex items-center justify-between gap-2 rounded-xl border-[1.5px] bg-surface px-3 py-3 transition-colors duration-150 sm:gap-3 sm:px-4 ${
+                  selected
+                    ? "border-accent"
+                    : "border-border hover:bg-surface-hover"
                 }`}
               >
                 <button
                   type="button"
                   onClick={() => onSelectNode(node.id)}
-                  className="flex-1 min-w-0 text-left flex items-center gap-3 min-h-[44px] focus-visible:outline-none"
+                  aria-pressed={selected}
+                  className="flex min-h-[44px] min-w-0 flex-1 items-center gap-3 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 >
                   <span
                     className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
@@ -132,7 +135,7 @@ export function NodeList({
                         : "border-border-strong bg-surface"
                     }`}
                   >
-                    {selected && <Check size={12} strokeWidth={2} />}
+                    {selected && <Check size={12} strokeWidth={2} aria-hidden="true" />}
                   </span>
 
                   <div className="min-w-0 flex-1">

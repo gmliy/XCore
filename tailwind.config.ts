@@ -7,23 +7,27 @@ export default {
       colors: {
         surface: {
           DEFAULT: "#FFFFFF",
-          subtle: "#F6F7F9",
-          hover: "#EEF0F3",
+          subtle: "#F4F4F5",
+          hover: "#FAFAFA",
         },
         border: {
-          DEFAULT: "#E5E7EB",
-          strong: "#D1D5DB",
+          DEFAULT: "#E4E4E7",
+          strong: "#A1A1AA",
         },
         accent: {
-          DEFAULT: "#0F766E",
-          hover: "#115E59",
-          soft: "#F0FDFA",
-          border: "#99F6E4",
+          DEFAULT: "#09090B",
+          hover: "#27272A",
+          soft: "#F4F4F5",
+          border: "#E4E4E7",
         },
         ink: {
           primary: "#111827",
-          secondary: "#4B5563",
-          muted: "#6B7280",
+          secondary: "#52525B",
+          muted: "#71717A",
+        },
+        status: {
+          connected: "#16A34A",
+          idle: "#A1A1AA",
         },
       },
       fontFamily: {

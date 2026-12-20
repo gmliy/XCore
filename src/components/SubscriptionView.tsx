@@ -63,8 +63,8 @@ export function SubscriptionView({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <div>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
           <h2 className="text-base font-semibold text-ink-primary">订阅管理</h2>
           <p className="text-xs text-ink-muted">
             支持 sing-box JSON、Clash/Mihomo YAML 与 Base64 通用节点 URI
@@ -74,10 +74,11 @@ export function SubscriptionView({
         <button
           type="button"
           onClick={() => setRawMode((v) => !v)}
-          className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-lg border border-border bg-surface text-sm font-medium text-ink-secondary hover:bg-surface-subtle"
+          aria-label={rawMode ? "切换链接导入" : "导入文本配置"}
+          className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-surface px-3 text-sm font-medium text-ink-primary hover:bg-surface-subtle"
         >
           <FileCode2 size={16} strokeWidth={1.5} aria-hidden="true" />
-          <span>{rawMode ? "切换链接导入" : "导入文本配置"}</span>
+          <span>{rawMode ? "链接导入" : "文本导入"}</span>
         </button>
       </div>
 
@@ -161,7 +162,7 @@ export function SubscriptionView({
         )}
 
         {error && (
-          <div role="alert" className="text-sm text-red-600">
+          <div role="alert" className="text-sm font-medium text-ink-primary">
             {error}
           </div>
         )}
@@ -170,7 +171,7 @@ export function SubscriptionView({
           <button
             type="submit"
             disabled={busy}
-            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-lg bg-accent text-white text-sm font-medium hover:bg-accent-hover disabled:opacity-50"
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-accent px-4 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-50"
           >
             <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
             <span>{busy ? "解析中..." : rawMode ? "解析并保存" : "添加并拉取"}</span>
@@ -194,7 +195,7 @@ export function SubscriptionView({
                   <span className="text-sm font-medium text-ink-primary truncate">
                     {sub.name}
                   </span>
-                  <span className="rounded border border-border bg-surface-subtle px-1.5 py-0.5 text-[11px] font-mono text-ink-secondary uppercase">
+                  <span className="shrink-0 rounded border border-border bg-surface-subtle px-1.5 py-0.5 text-[11px] font-mono text-ink-secondary uppercase">
                     {sub.format}
                   </span>
                 </div>
@@ -218,7 +219,7 @@ export function SubscriptionView({
                   disabled={busy}
                   onClick={() => onRefresh(sub.id)}
                   aria-label={`更新订阅 ${sub.name}`}
-                  className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-lg text-ink-secondary hover:bg-surface-subtle hover:text-accent disabled:opacity-50"
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary disabled:opacity-50"
                 >
                   <RefreshCw size={16} strokeWidth={1.5} />
                 </button>
@@ -227,7 +228,7 @@ export function SubscriptionView({
                   disabled={busy}
                   onClick={() => onDelete(sub.id)}
                   aria-label={`删除订阅 ${sub.name}`}
-                  className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-lg text-ink-secondary hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary disabled:opacity-50"
                 >
                   <Trash2 size={16} strokeWidth={1.5} />
                 </button>

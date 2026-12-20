@@ -13,7 +13,7 @@
     /* Lock the app to a pure light theme: never follow the OS dark mode. */
     color-scheme: light;
     background-color: #ffffff;
-    color: #111827;
+    color: #09090b;
     overflow-x: hidden;
     line-break: strict;
     -webkit-tap-highlight-color: transparent;
@@ -25,6 +25,13 @@
       sans-serif;
     font-size: 14px;
     line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background-color: #09090b;
+    color: #ffffff;
   }
 
   /* Force native controls (inputs, selects, scrollbars) to render light. */

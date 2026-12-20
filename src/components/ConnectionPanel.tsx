@@ -62,13 +62,13 @@ export function ConnectionPanel({
 }: ConnectionPanelProps) {
   return (
     <div className="space-y-4">
-      <section className="rounded-xl border border-border bg-surface p-5">
+      <section className="rounded-xl border border-border bg-surface p-4 sm:p-5">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="space-y-1 min-w-0">
             <div className="flex items-center gap-2">
               <span
                 className={`h-2.5 w-2.5 rounded-full shrink-0 ${
-                  status.connected ? "bg-accent" : "bg-border-strong"
+                  status.connected ? "bg-status-connected" : "bg-status-idle"
                 }`}
                 aria-hidden="true"
               />
@@ -93,11 +93,7 @@ export function ConnectionPanel({
             type="button"
             disabled={busy}
             onClick={onToggleConnect}
-            className={`inline-flex items-center justify-center gap-2 min-h-[44px] min-w-[136px] px-5 rounded-lg text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-50 ${
-              status.connected
-                ? "border border-border bg-surface-subtle text-ink-primary hover:bg-surface-hover"
-                : "bg-accent text-white hover:bg-accent-hover"
-            }`}
+            className="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-accent px-5 text-sm font-medium text-white transition-colors duration-150 hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-50 sm:w-auto sm:min-w-[136px]"
           >
             <Power size={18} strokeWidth={1.5} aria-hidden="true" />
             <span>
@@ -117,26 +113,26 @@ export function ConnectionPanel({
         {status.last_error && (
           <div
             role="alert"
-            className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
+            className="mt-4 rounded-lg border border-border bg-surface-subtle px-3.5 py-2.5 text-sm text-ink-primary"
           >
             {status.last_error}
           </div>
         )}
 
         <div className="mt-5 grid grid-cols-2 md:grid-cols-4 gap-3 pt-4 border-t border-border">
-          <div className="rounded-lg bg-surface-subtle px-3.5 py-2.5 border border-border">
+          <div className="min-w-0 rounded-lg border border-border bg-surface-subtle px-3 py-2.5">
             <div className="text-xs text-ink-muted">运行内核</div>
             <div className="mt-0.5 text-sm font-semibold text-ink-primary font-mono">
               {status.active_core}
             </div>
           </div>
-          <div className="rounded-lg bg-surface-subtle px-3.5 py-2.5 border border-border">
+          <div className="min-w-0 rounded-lg border border-border bg-surface-subtle px-3 py-2.5">
             <div className="text-xs text-ink-muted">连接时长</div>
             <div className="mt-0.5 text-sm font-semibold text-ink-primary font-mono tabular-nums">
               {status.connected ? formatUptime(status.uptime_secs) : "00:00:00"}
             </div>
           </div>
-          <div className="rounded-lg bg-surface-subtle px-3.5 py-2.5 border border-border">
+          <div className="min-w-0 rounded-lg border border-border bg-surface-subtle px-3 py-2.5">
             <div className="text-xs text-ink-muted">
               {isMobile ? "网络状态" : "本地监听"}
             </div>
@@ -146,7 +142,7 @@ export function ConnectionPanel({
                 : `127.0.0.1:${status.mixed_port}`}
             </div>
           </div>
-          <div className="rounded-lg bg-surface-subtle px-3.5 py-2.5 border border-border">
+          <div className="min-w-0 rounded-lg border border-border bg-surface-subtle px-3 py-2.5">
             <div className="text-xs text-ink-muted">分流模式</div>
             <div className="mt-0.5 text-sm font-semibold text-ink-primary">
               {MODE_OPTIONS.find((m) => m.value === status.proxy_mode)?.label ??
@@ -156,7 +152,7 @@ export function ConnectionPanel({
         </div>
       </section>
 
-      <section className="rounded-xl border border-border bg-surface p-5 space-y-4">
+      <section className="space-y-4 rounded-xl border border-border bg-surface p-4 sm:p-5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-sm font-semibold text-ink-primary">
             <SlidersHorizontal
@@ -170,7 +166,7 @@ export function ConnectionPanel({
           <button
             type="button"
             onClick={onNavigateNodes}
-            className="inline-flex items-center gap-1.5 min-h-[44px] px-3 text-sm font-medium text-accent hover:text-accent-hover rounded-lg"
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap min-h-[44px] rounded-lg px-2 text-sm font-medium text-ink-primary hover:bg-surface-subtle sm:min-h-[40px]"
           >
             <Globe size={16} strokeWidth={1.5} aria-hidden="true" />
             <span>切换节点</span>
@@ -178,7 +174,7 @@ export function ConnectionPanel({
         </div>
 
         <div
-          className="grid grid-cols-3 gap-2"
+          className="grid grid-cols-3 gap-1 rounded-lg bg-surface-subtle p-1"
           role="radiogroup"
           aria-label="分流模式"
         >
@@ -192,10 +188,10 @@ export function ConnectionPanel({
                 aria-checked={active}
                 disabled={busy}
                 onClick={() => onModeChange(option.value)}
-                className={`min-h-[44px] px-3 rounded-lg text-sm font-medium border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                className={`min-h-[40px] whitespace-nowrap rounded-md border px-2 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                   active
-                    ? "border-accent bg-accent-soft text-accent"
-                    : "border-border bg-surface-subtle text-ink-secondary hover:bg-surface-hover"
+                    ? "border-border bg-surface text-ink-primary shadow-sm"
+                    : "border-transparent text-ink-secondary hover:text-ink-primary"
                 }`}
               >
                 {option.label}
@@ -206,7 +202,7 @@ export function ConnectionPanel({
       </section>
 
       {!isMobile && (
-        <section className="rounded-xl border border-border bg-surface p-5 space-y-5">
+        <section className="space-y-5 rounded-xl border border-border bg-surface p-4 sm:p-5">
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-sm font-semibold text-ink-primary">
@@ -226,7 +222,7 @@ export function ConnectionPanel({
               </span>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 gap-1 rounded-lg bg-surface-subtle p-1 sm:grid-cols-4">
               {CORE_OPTIONS.map((option) => {
                 const active = settings.core_selection === option.value;
                 return (
@@ -235,10 +231,10 @@ export function ConnectionPanel({
                     type="button"
                     disabled={busy}
                     onClick={() => onCoreChange(option.value)}
-                    className={`min-h-[44px] px-3 rounded-lg text-sm font-medium border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                    className={`min-h-[40px] whitespace-nowrap rounded-md border px-2 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                       active
-                        ? "border-accent bg-accent-soft text-accent"
-                        : "border-border bg-surface-subtle text-ink-secondary hover:bg-surface-hover"
+                        ? "border-border bg-surface text-ink-primary shadow-sm"
+                        : "border-transparent text-ink-secondary hover:text-ink-primary"
                     }`}
                   >
                     {option.label}
