@@ -14,6 +14,110 @@ use crate::commands::AppState;
 use std::time::Duration;
 use tauri::{Manager, RunEvent, WindowEvent};
 
+/// Desktop-only: copies cores bundled into the app resources
+/// (`resources/cores/{singbox,mihomo,xray}`) into `app_data_dir/cores/<core>/`
+/// on first launch so all three kernels work out of the box. Cores already
+/// present in the data directory (e.g. manually updated ones) are preserved.
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+fn seed_bundled_cores(app: &tauri::AppHandle) {
+    fn bin_name_for(core: &str) -> &'static str {
+        match core {
+            "singbox" => {
+                if cfg!(windows) {
+                    "sing-box.exe"
+                } else {
+                    "sing-box"
+                }
+            }
+            "mihomo" => {
+                if cfg!(windows) {
+                    "mihomo.exe"
+                } else {
+                    "mihomo"
+                }
+            }
+            "xray" => {
+                if cfg!(windows) {
+                    "xray.exe"
+                } else {
+                    "xray"
+                }
+            }
+            _ => "",
+        }
+    }
+
+    // Mirrors `Path::with_extension("sha256")` used by the core downloader so
+    // bundled metas line up with `inspect_core_statuses` (`sing-box.exe` ->
+    // `sing-box.sha256`).
+    fn meta_name_for(bin: &str) -> String {
+        match bin.strip_suffix(".exe") {
+            Some(stem) => format!("{}.sha256", stem),
+            None => format!("{}.sha256", bin),
+        }
+    }
+
+    let resource_cores = match app.path().resource_dir() {
+        Ok(dir) => dir.join("resources").join("cores"),
+        Err(err) => {
+            eprintln!("seed cores: failed to resolve resource dir: {}", err);
+            return;
+        }
+    };
+    let app_data_dir = match app.path().app_data_dir() {
+        Ok(dir) => dir,
+        Err(err) => {
+            eprintln!("seed cores: failed to resolve app data dir: {}", err);
+            return;
+        }
+    };
+
+    for core in ["singbox", "mihomo", "xray"] {
+        let bin = bin_name_for(core);
+        if bin.is_empty() {
+            continue;
+        }
+        let src_bin = resource_cores.join(core).join(bin);
+        if !src_bin.exists() {
+            continue; // Not bundled (e.g. dev build) - nothing to seed.
+        }
+        let dest_dir = app_data_dir.join("cores").join(core);
+        let dest_bin = dest_dir.join(bin);
+        if dest_bin.exists() {
+            continue; // Keep the user-managed (possibly newer) core untouched.
+        }
+        if let Err(err) = std::fs::create_dir_all(&dest_dir) {
+            eprintln!("seed cores: mkdir {}: {}", dest_dir.display(), err);
+            continue;
+        }
+        let meta = meta_name_for(bin);
+        for (src, dst) in [
+            (src_bin.clone(), dest_bin.clone()),
+            (
+                resource_cores.join(core).join(&meta),
+                dest_bin.with_file_name(&meta),
+            ),
+        ] {
+            if !src.exists() {
+                continue;
+            }
+            if let Err(err) = std::fs::copy(&src, &dst) {
+                eprintln!("seed cores: copy {}: {}", src.display(), err);
+                continue;
+            }
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                if let Err(err) =
+                    std::fs::set_permissions(&dst, std::fs::Permissions::from_mode(0o755))
+                {
+                    eprintln!("seed cores: chmod {}: {}", dst.display(), err);
+                }
+            }
+        }
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
@@ -40,8 +144,9 @@ pub fn run() {
                 }
             });
 
-            #[cfg(desktop)]
+            #[cfg(not(any(target_os = "android", target_os = "ios")))]
             {
+                seed_bundled_cores(app.handle());
                 if let Err(err) = tray::setup_tray(app.handle()) {
                     eprintln!("tray setup warning: {}", err);
                 }

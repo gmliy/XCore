@@ -10,6 +10,8 @@
     min-height: 100dvh;
     margin: 0;
     padding: 0;
+    /* Lock the app to a pure light theme: never follow the OS dark mode. */
+    color-scheme: light;
     background-color: #ffffff;
     color: #111827;
     overflow-x: hidden;
@@ -23,6 +25,14 @@
       sans-serif;
     font-size: 14px;
     line-height: 1.55;
+  }
+
+  /* Force native controls (inputs, selects, scrollbars) to render light. */
+  input,
+  select,
+  textarea,
+  button {
+    color-scheme: light;
   }
 
   input,

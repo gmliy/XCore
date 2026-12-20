@@ -47,7 +47,7 @@ jobs:
             gh release create "$TAG" \
               --repo "${{ github.repository }}" \
               --title "XCore $TAG" \
-              --notes "XCore four-platform build (macOS / Windows / Android / iOS)." \
+              --notes "XCore four-platform build (macOS / Windows / Android / iOS). Desktop installers bundle the latest stable sing-box / Mihomo / Xray-core kernels. Android APK is zipaligned and signed (arm64-v8a)." \
               --draft
           fi
           RELEASE_ID=$(gh api "repos/${{ github.repository }}/releases" --jq ".[] | select(.tag_name==\"${TAG}\") | .id" | head -n1)
@@ -81,6 +81,93 @@ jobs:
 
       - name: Install frontend dependencies
         run: npm install
+
+      - name: Fetch latest stable cores into bundled resources
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          case '${{ matrix.target }}' in
+            aarch64-apple-darwin) ARCH=arm64 ;;
+            *) ARCH=amd64 ;;
+          esac
+          mkdir -p src-tauri/resources/cores/singbox src-tauri/resources/cores/mihomo src-tauri/resources/cores/xray
+          work=$(mktemp -d)
+
+          fetch_release() {
+            curl -fsSL --retry 3 -H "Authorization: Bearer ${GH_TOKEN}" \
+              -H "Accept: application/vnd.github+json" "$1"
+          }
+
+          # tag/digest lookup helpers backed by the GitHub Releases API.
+          # The API "digest" field is the official sha256 GitHub computes when
+          # an asset is uploaded; Xray additionally ships a .dgst file which we
+          # cross-check against it (fail closed on mismatch).
+          asset_field() {
+            printf '%s' "$json" | python3 -c 'import json,sys; d=json.load(sys.stdin); w=sys.argv[1].lower(); f=sys.argv[2]; print(next((a.get(f,"") for a in d["assets"] if a["name"].lower()==w), ""))' "$1" "$2"
+          }
+          official_sha256() {
+            local repo="$1" want="$2" digest=""
+            local json; json=$(fetch_release "https://api.github.com/repos/${repo}/releases/latest")
+            local tag; tag=$(printf '%s' "$json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"])')
+            local asset_url; asset_url=$(asset_field "$want" browser_download_url)
+            [ -n "$asset_url" ] || { echo "asset $want not found in ${repo} ${tag}" >&2; return 1; }
+            digest=$(asset_field "$want" digest)
+            case "$digest" in sha256:*) digest="${digest#sha256:}" ;; *) digest="" ;; esac
+            local dgst_url; dgst_url=$(asset_field "${want}.dgst" browser_download_url)
+            if [ -n "$dgst_url" ]; then
+              local from_dgst
+              from_dgst=$(curl -fsSL --retry 3 "$dgst_url" | awk 'toupper($1) ~ /^SHA2?-?256/ {print $2}' | head -n1)
+              if [ -n "$from_dgst" ] && [ -n "$digest" ] && [ "$from_dgst" != "$digest" ]; then
+                echo "${repo}: .dgst sha256 mismatches GitHub digest" >&2; return 1
+              fi
+              digest="${digest:-$from_dgst}"
+            fi
+            [ -n "$digest" ] || { echo "no official sha256 for ${repo} ${want}" >&2; return 1; }
+            printf '%s\n' "$tag" "$digest"
+          }
+          pick_asset() {
+            printf '%s' "$1" | python3 -c 'import json,sys,re; d=json.load(sys.stdin); e=sys.argv[1]; print(next((a["name"] for a in d["assets"] if eval(e)), ""))' "$2"
+          }
+
+          echo "== sing-box =="
+          SB_JSON=$(fetch_release "https://api.github.com/repos/SagerNet/sing-box/releases/latest")
+          SB_TAG=$(printf '%s' "$SB_JSON" | python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"])')
+          SB_ASSET=$(pick_asset "$SB_JSON" "'darwin-'+arch in n and n.endswith('.tar.gz') and 'legacy' not in n")
+          echo "sing-box ${SB_TAG} -> ${SB_ASSET}"
+          curl -fsSL --retry 3 -o "$work/sb.tgz" "https://github.com/SagerNet/sing-box/releases/download/${SB_TAG}/${SB_ASSET}"
+          read -r _ SB_SHA <<<"$(official_sha256 SagerNet/sing-box "$SB_ASSET")"
+          echo "$SB_SHA  ${SB_ASSET}" | (cd "$work" && shasum -a 256 -c -)
+          tar -xzf "$work/sb.tgz" -C "$work"
+          find "$work" -type f -name sing-box -maxdepth 3 -exec cp {} src-tauri/resources/cores/singbox/ \;
+          echo "${SB_SHA} ${SB_TAG}" > src-tauri/resources/cores/singbox/sing-box.sha256
+
+          echo "== mihomo =="
+          MH_JSON=$(fetch_release "https://api.github.com/repos/MetaCubeX/mihomo/releases/latest")
+          MH_TAG=$(printf '%s' "$MH_JSON" | python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"])')
+          MH_ASSET=$(pick_asset "$MH_JSON" "re.match(r'mihomo-darwin-'+arch+r'-v[0-9.]+[.]gz$', n) and 'go1' not in n and 'compatible' not in n")
+          echo "mihomo ${MH_TAG} -> ${MH_ASSET}"
+          curl -fsSL --retry 3 -o "$work/mihomo.gz" "https://github.com/MetaCubeX/mihomo/releases/download/${MH_TAG}/${MH_ASSET}"
+          MH_SHA=$(printf '%s' "$MH_JSON" | python3 -c 'import json,sys; d=json.load(sys.stdin); w=sys.argv[1].lower(); print(next(((a.get("digest") or "").split(":",1)[1] if (a.get("digest") or "").startswith("sha256:") else "" for a in d["assets"] if a["name"].lower()==w), ""))' "$MH_ASSET")
+          [ -n "$MH_SHA" ] || { echo "no sha256 for mihomo ${MH_ASSET}" >&2; exit 1; }
+          echo "$MH_SHA  ${MH_ASSET}" | (cd "$work" && shasum -a 256 -c -)
+          gunzip -c "$work/mihomo.gz" > src-tauri/resources/cores/mihomo/mihomo
+          echo "${MH_SHA} ${MH_TAG}" > src-tauri/resources/cores/mihomo/mihomo.sha256
+
+          echo "== xray =="
+          XR_JSON=$(fetch_release "https://api.github.com/repos/XTLS/Xray-core/releases/latest")
+          XR_TAG=$(printf '%s' "$XR_JSON" | python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"])')
+          if [ "$ARCH" = arm64 ]; then XR_ASSET=Xray-macos-arm64-v8a.zip; else XR_ASSET=Xray-macos-64.zip; fi
+          echo "xray ${XR_TAG} -> ${XR_ASSET}"
+          curl -fsSL --retry 3 -o "$work/xray.zip" "https://github.com/XTLS/Xray-core/releases/download/${XR_TAG}/${XR_ASSET}"
+          read -r _ XR_SHA <<<"$(official_sha256 XTLS/Xray-core "$XR_ASSET")"
+          echo "$XR_SHA  ${XR_ASSET}" | (cd "$work" && shasum -a 256 -c -)
+          unzip -j -o "$work/xray.zip" "xray" -d src-tauri/resources/cores/xray/
+          echo "${XR_SHA} ${XR_TAG}" > src-tauri/resources/cores/xray/xray.sha256
+
+          echo "== bundled cores summary =="
+          ls -la src-tauri/resources/cores/singbox src-tauri/resources/cores/mihomo src-tauri/resources/cores/xray
+          chmod +x src-tauri/resources/cores/*/*
 
       - name: Build macOS DMG (${{ matrix.arch_label }})
         run: npm run tauri build -- --target ${{ matrix.target }} --bundles dmg
@@ -116,6 +203,108 @@ jobs:
 
       - name: Install frontend dependencies
         run: npm install
+
+      - name: Fetch latest stable cores into bundled resources
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Add-Type -AssemblyName System.IO.Compression
+          $arch = "amd64"
+          New-Item -ItemType Directory -Force -Path `
+            "src-tauri/resources/cores/singbox",
+            "src-tauri/resources/cores/mihomo",
+            "src-tauri/resources/cores/xray" | Out-Null
+          $work = Join-Path $env:RUNNER_TEMP "cores"
+          New-Item -ItemType Directory -Force -Path $work | Out-Null
+
+          function Get-ReleaseJson([string]$repo) {
+            $headers = @{
+              Authorization = "Bearer $env:GH_TOKEN"
+              Accept        = "application/vnd.github+json"
+            }
+            Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/latest" -Headers $headers
+          }
+
+          function Get-AssetDigest([object]$release, [string]$assetName) {
+            $a = $release.assets | Where-Object { $_.name -ieq $assetName } | Select-Object -First 1
+            if (-not $a) { throw "asset $assetName not found in $($release.tag_name)" }
+            $digest = ""
+            if ($a.digest -and $a.digest.StartsWith("sha256:")) { $digest = $a.digest.Substring(7) }
+            $dgst = $release.assets | Where-Object { $_.name -ieq "$assetName.dgst" } | Select-Object -First 1
+            if ($dgst) {
+              $text = (Invoke-WebRequest -Uri $dgst.browser_download_url -UseBasicParsing).Content
+              $m = [regex]::Match($text, "(?im)^\s*SHA2?-?256\s*=\s*([0-9a-fA-F]{64})")
+              if ($m.Success) {
+                $fromDgst = $m.Groups[1].Value.ToLower()
+                if ($digest -and $fromDgst -ne $digest) { throw ".dgst sha256 mismatches GitHub digest for $assetName" }
+                $digest = $fromDgst
+              }
+            }
+            if (-not $digest) { throw "no official sha256 for $assetName" }
+            return $digest
+          }
+
+          function Pick-Asset([object]$release, [scriptblock]$pred) {
+            foreach ($a in $release.assets) {
+              if ((& $pred $a.name)) { return $a.name }
+            }
+            throw "no matching asset in $($release.tag_name)"
+          }
+
+          function Test-FileSha256([string]$path, [string]$expected) {
+            $actual = (Get-FileHash -Algorithm SHA256 $path).Hash.ToLower()
+            if ($actual -ne $expected) { throw "sha256 mismatch for $path`nexpected: $expected`nactual:   $actual" }
+          }
+
+          Write-Host "== sing-box =="
+          $sb = Get-ReleaseJson "SagerNet/sing-box"
+          $sbAsset = Pick-Asset $sb { param($n)
+            $l = $n.ToLower()
+            $l -like "sing-box-*darwin-$arch.tar.gz" -and $l -notlike "*legacy*"
+          }
+          Write-Host "sing-box $($sb.tag_name) -> $sbAsset"
+          $sbPath = Join-Path $work "sb.tgz"
+          Invoke-WebRequest -Uri "https://github.com/SagerNet/sing-box/releases/download/$($sb.tag_name)/$sbAsset" -OutFile $sbPath
+          $sbSha = Get-AssetDigest $sb $sbAsset
+          Test-FileSha256 $sbPath $sbSha
+          tar -xzf $sbPath -C $work
+          $sbBin = Get-ChildItem -Path $work -Recurse -Filter "sing-box" -File |
+            Where-Object { $_.FullName -notlike "*cores*" } | Select-Object -First 1
+          Copy-Item $sbBin.FullName "src-tauri/resources/cores/singbox/sing-box"
+          "$sbSha $($sb.tag_name)" | Set-Content -NoNewline -Encoding ascii "src-tauri/resources/cores/singbox/sing-box.sha256"
+
+          Write-Host "== mihomo =="
+          $mh = Get-ReleaseJson "MetaCubeX/mihomo"
+          $mhAsset = Pick-Asset $mh { param($n)
+            $l = $n.ToLower()
+            $l -match "^mihomo-darwin-$arch-v\d+\.\d+\.\d+\.gz$"
+          }
+          Write-Host "mihomo $($mh.tag_name) -> $mhAsset"
+          $mhPath = Join-Path $work "mihomo.gz"
+          Invoke-WebRequest -Uri "https://github.com/MetaCubeX/mihomo/releases/download/$($mh.tag_name)/$mhAsset" -OutFile $mhPath
+          $mhSha = Get-AssetDigest $mh $mhAsset
+          Test-FileSha256 $mhPath $mhSha
+          $out = [IO.File]::Create("src-tauri/resources/cores/mihomo/mihomo")
+          $gz = [IO.Compression.GzipStream]::new([IO.File]::OpenRead($mhPath), [IO.Compression.CompressionMode]::Decompress)
+          $gz.CopyTo($out); $gz.Dispose(); $out.Dispose()
+          "$mhSha $($mh.tag_name)" | Set-Content -NoNewline -Encoding ascii "src-tauri/resources/cores/mihomo/mihomo.sha256"
+
+          Write-Host "== xray =="
+          $xr = Get-ReleaseJson "XTLS/Xray-core"
+          if ($arch -eq "arm64") { $xrAsset = "Xray-macos-arm64-v8a.zip" } else { $xrAsset = "Xray-macos-64.zip" }
+          Write-Host "xray $($xr.tag_name) -> $xrAsset"
+          $xrPath = Join-Path $work "xray.zip"
+          Invoke-WebRequest -Uri "https://github.com/XTLS/Xray-core/releases/download/$($xr.tag_name)/$xrAsset" -OutFile $xrPath
+          $xrSha = Get-AssetDigest $xr $xrAsset
+          Test-FileSha256 $xrPath $xrSha
+          Expand-Archive -Path $xrPath -DestinationPath (Join-Path $work "xray") -Force
+          Copy-Item (Join-Path $work "xray/xray") "src-tauri/resources/cores/xray/xray"
+          "$xrSha $($xr.tag_name)" | Set-Content -NoNewline -Encoding ascii "src-tauri/resources/cores/xray/xray.sha256"
+
+          Write-Host "== bundled cores summary =="
+          Get-ChildItem -Recurse "src-tauri/resources/cores" -File | Format-Table Name,Length
 
       - name: Build Windows NSIS EXE and MSI
         run: npm run tauri build -- --target x86_64-pc-windows-msvc --bundles nsis,msi
@@ -174,29 +363,84 @@ jobs:
           gomobile init
           git clone --depth 1 --branch "v${{ env.SINGBOX_VERSION }}" https://github.com/SagerNet/sing-box.git /tmp/sing-box
           cd /tmp/sing-box
-          go run ./cmd/internal/build_libbox -target android -platform android/arm64,android/arm
+          go run ./cmd/internal/build_libbox -target android -platform android/arm64
           cp libbox.aar "${GITHUB_WORKSPACE}/plugins/tauri-plugin-xcore-vpn/android/libs/libbox.aar"
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android,armv7-linux-androideabi
+          targets: aarch64-linux-android
 
       - name: Install frontend dependencies
         run: npm install
 
-      - name: Initialize Tauri Android project and build APKs
+      - name: Initialize Tauri Android project and build APK
         run: |
           npm run tauri android init -- --ci
-          npm run tauri android build -- --apk --target aarch64 --target armv7
+          npm run tauri android build -- --apk --target aarch64
+
+      - name: Zipalign and sign APK
+        id: sign_apk
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS="${ANDROID_HOME}/build-tools/36.0.0"
+          ZIPALIGN="${BUILD_TOOLS}/zipalign"
+          APKSIGNER="${BUILD_TOOLS}/apksigner"
+          UNSIGNED=$(find src-tauri/gen/android/app/build/outputs/apk -name "*unsigned*.apk" | head -n1)
+          if [ -z "$UNSIGNED" ]; then
+            UNSIGNED=$(find src-tauri/gen/android/app/build/outputs/apk -name "*.apk" | head -n1)
+          fi
+          [ -n "$UNSIGNED" ] || { echo "no APK produced by gradle" >&2; exit 1; }
+          echo "unsigned APK: $UNSIGNED"
+
+          ALIGNED="${RUNNER_TEMP}/xcore-aligned.apk"
+          "$ZIPALIGN" -f -p 4 "$UNSIGNED" "$ALIGNED"
+
+          if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ]; then
+            echo "Using keystore from CI secrets"
+            KEYSTORE="${RUNNER_TEMP}/xcore-release.jks"
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+            ALIAS="${ANDROID_KEY_ALIAS:-xcore}"
+            "$APKSIGNER" sign \
+              --ks "$KEYSTORE" \
+              --ks-key-alias "$ALIAS" \
+              ${ANDROID_KEYSTORE_PASSWORD:+--ks-pass "pass:${ANDROID_KEYSTORE_PASSWORD}"} \
+              ${ANDROID_KEY_PASSWORD:+--key-pass "pass:${ANDROID_KEY_PASSWORD}"} \
+              --out "${RUNNER_TEMP}/xcore-signed.apk" "$ALIGNED"
+            SIGNER="release"
+          else
+            echo "No ANDROID_KEYSTORE_BASE64 secret - generating a temporary CI signing key"
+            KEYSTORE="${RUNNER_TEMP}/xcore-ci.jks"
+            ALIAS="xcore-ci"
+            keytool -genkeypair -v \
+              -keystore "$KEYSTORE" \
+              -alias "$ALIAS" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass xcore-ci-pass -keypass xcore-ci-pass \
+              -dname "CN=XCore CI, OU=XCore, O=XCore, L=Internet, ST=Internet, C=US"
+            "$APKSIGNER" sign \
+              --ks "$KEYSTORE" \
+              --ks-key-alias "$ALIAS" \
+              --ks-pass "pass:xcore-ci-pass" \
+              --key-pass "pass:xcore-ci-pass" \
+              --out "${RUNNER_TEMP}/xcore-signed.apk" "$ALIGNED"
+            SIGNER="ci-temp"
+          fi
+
+          "$APKSIGNER" verify "${RUNNER_TEMP}/xcore-signed.apk"
+          rm -f "$KEYSTORE"
+          echo "signer=${SIGNER}" >> "$GITHUB_OUTPUT"
 
       - name: Collect Android APKs
         run: |
           mkdir -p release-artifacts
           TAG="${{ needs.prepare-release.outputs.tag_name }}"
-          find src-tauri/gen/android/app/build/outputs/apk -name "*.apk" | while read -r apk; do
-            base=$(basename "$apk")
-            cp "$apk" "release-artifacts/XCore-${TAG}-android-${base}"
-          done
+          cp "${RUNNER_TEMP}/xcore-signed.apk" "release-artifacts/XCore-${TAG}-android-arm64-signed.apk"
+          ls -la release-artifacts
 
       - uses: actions/upload-artifact@v4
         with:
