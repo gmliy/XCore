@@ -1,0 +1,426 @@
+name: UI Preview Screenshots
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  capture-ui-screenshots:
+    name: Capture desktop and mobile UI screenshots
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install frontend dependencies
+        run: npm install
+
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --no-save playwright@1.52.0
+          npx playwright install --with-deps chromium
+
+      - name: Start Vite dev server on 127.0.0.1:1420
+        run: |
+          setsid npm run dev -- --host 127.0.0.1 --port 1420 > /tmp/vite.log 2>&1 &
+          echo $! > /tmp/vite.pid
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:1420 >/dev/null 2>&1; then
+              echo "Vite dev server is ready at http://127.0.0.1:1420"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Vite dev server failed to become ready in time"
+          cat /tmp/vite.log
+          exit 1
+
+      - name: Capture UI screenshots with mocked Tauri data
+        run: |
+          node --input-type=module <<'NODE'
+          import { chromium } from "playwright";
+          import { mkdir } from "node:fs/promises";
+
+          const BASE_URL = "http://127.0.0.1:1420";
+          const OUTPUT_DIR = "ui-screenshots";
+          await mkdir(OUTPUT_DIR, { recursive: true });
+
+          function buildPreviewData(isMobile) {
+            const now = "2026-12-20 06:40:00";
+            const settings = {
+              core_selection: "auto",
+              proxy_mode: "rule",
+              selected_node_id: "node-hk-01",
+              system_proxy_enabled: !isMobile,
+              tun_enabled: isMobile,
+              ipv6_enabled: true,
+              fakeip_enabled: true,
+              cn_dns: "https://223.5.5.5/dns-query",
+              remote_dns: "https://1.1.1.1/dns-query",
+              mixed_port: 7890,
+            };
+            const runtime = {
+              connected: true,
+              active_core: "singbox",
+              resolved_core: "singbox",
+              proxy_mode: "rule",
+              active_node_id: "node-hk-01",
+              active_node_name: "预览示例 · 香港 IPLC 01",
+              system_proxy_enabled: !isMobile,
+              tun_enabled: isMobile,
+              mixed_port: 7890,
+              clash_api_port: isMobile ? null : 9090,
+              uptime_secs: 3725,
+              platform: isMobile ? "ios" : "macos",
+              is_mobile: isMobile,
+              network_type: isMobile ? "Wi-Fi（预览示例）" : "wifi",
+              last_error: null,
+            };
+            const nodes = [
+              {
+                id: "node-hk-01",
+                name: "预览示例 · 香港 IPLC 01",
+                protocol: "vless",
+                server: "hk01.preview.example",
+                port: 443,
+                transport: "tcp",
+                tls: "reality",
+                subscription_id: "sub-main",
+                source_format: "uri",
+                latency_ms: 48,
+              },
+              {
+                id: "node-jp-02",
+                name: "预览示例 · 东京 BGP 02",
+                protocol: "hysteria2",
+                server: "jp02.preview.example",
+                port: 8443,
+                transport: "udp",
+                tls: "tls",
+                subscription_id: "sub-main",
+                source_format: "uri",
+                latency_ms: 72,
+              },
+              {
+                id: "node-sg-03",
+                name: "预览示例 · 新加坡 03",
+                protocol: "tuic",
+                server: "sg03.preview.example",
+                port: 443,
+                transport: "udp",
+                tls: "tls",
+                subscription_id: "sub-main",
+                source_format: "uri",
+                latency_ms: 96,
+              },
+              {
+                id: "node-tw-05",
+                name: "预览示例 · 台北 05",
+                protocol: "anytls",
+                server: "tw05.preview.example",
+                port: 443,
+                transport: null,
+                tls: "tls",
+                subscription_id: "sub-backup",
+                source_format: "clash",
+                latency_ms: 39,
+              },
+              {
+                id: "node-us-04",
+                name: "预览示例 · 洛杉矶 04",
+                protocol: "vmess",
+                server: "us04.preview.example",
+                port: 443,
+                transport: "ws",
+                tls: "tls",
+                subscription_id: "sub-backup",
+                source_format: "clash",
+                latency_ms: 168,
+              },
+              {
+                id: "node-de-06",
+                name: "预览示例 · 法兰克福 06",
+                protocol: "ss",
+                server: "de06.preview.example",
+                port: 8388,
+                transport: null,
+                tls: null,
+                subscription_id: "sub-raw",
+                source_format: "uri",
+                latency_ms: 245,
+              },
+            ];
+            const subscriptions = [
+              {
+                id: "sub-main",
+                name: "预览示例 · 主力机场订阅",
+                url_masked: "https://sub.example.com/api/v1/client?token=****",
+                format: "clash",
+                node_count: 6,
+                updated_at: now,
+                auto_update_hours: 24,
+              },
+              {
+                id: "sub-backup",
+                name: "预览示例 · 备用自建订阅",
+                url_masked: "https://backup.example.com/sub?token=****",
+                format: "singbox",
+                node_count: 3,
+                updated_at: "2026-12-19 22:15:00",
+                auto_update_hours: 12,
+              },
+              {
+                id: "sub-raw",
+                name: "预览示例 · 手工导入文本",
+                url_masked: "本地导入 · 已脱敏（预览示例）",
+                format: "uri",
+                node_count: 2,
+                updated_at: "2026-12-18 09:00:00",
+                auto_update_hours: 0,
+              },
+            ];
+            const cores = [
+              {
+                core: "singbox",
+                installed: true,
+                version: "v1.12.0（预览示例）",
+                sha256_verified: true,
+                path_hint: "~/.xcore/bin/sing-box",
+              },
+              {
+                core: "mihomo",
+                installed: true,
+                version: "v1.19.0（预览示例）",
+                sha256_verified: true,
+                path_hint: "~/.xcore/bin/mihomo",
+              },
+              {
+                core: "xray",
+                installed: false,
+                version: null,
+                sha256_verified: false,
+                path_hint: "~/.xcore/bin/xray",
+              },
+            ];
+            const privilege = {
+              platform: "macos",
+              tun_service_installed: true,
+              tun_service_running: true,
+              mechanism: "预览示例 · LaunchDaemon",
+            };
+            const logs = [
+              {
+                timestamp: "2026-12-20T06:40:00Z",
+                level: "INFO",
+                source: "预览示例",
+                message: "预览示例：sing-box 内核已启动，本地混合端口 7890",
+              },
+              {
+                timestamp: "2026-12-20T06:40:01Z",
+                level: "INFO",
+                source: "预览示例",
+                message: "预览示例：已加载 6 个节点，规则分流模式生效",
+              },
+              {
+                timestamp: "2026-12-20T06:40:02Z",
+                level: "WARN",
+                source: "预览示例",
+                message: "预览示例：节点「法兰克福 06」延迟偏高（245ms）",
+              },
+              {
+                timestamp: "2026-12-20T06:40:03Z",
+                level: "INFO",
+                source: "预览示例",
+                message: "预览示例：当前出口节点为 香港 IPLC 01",
+              },
+            ];
+            return { settings, runtime, nodes, subscriptions, cores, privilege, logs };
+          }
+
+          async function addTauriMock(page, isMobile) {
+            await page.addInitScript(
+              ({ isMobile: mobile, data }) => {
+                let nextCallbackId = 1;
+                window.__TAURI_INTERNALS__ = {
+                  transformCallback(callback, once = false) {
+                    const id = nextCallbackId++;
+                    window[`_${id}`] = (payload) => {
+                      if (once) delete window[`_${id}`];
+                      callback(payload);
+                    };
+                    return id;
+                  },
+                  invoke: async (cmd) => {
+                    switch (cmd) {
+                      case "plugin:os|platform":
+                        return mobile ? "ios" : "macos";
+                      case "plugin:event|listen":
+                        return 1;
+                      case "plugin:event|unlisten":
+                        return null;
+                      case "get_runtime_status":
+                        return { ...data.runtime };
+                      case "get_settings":
+                        return { ...data.settings };
+                      case "list_nodes":
+                        return data.nodes.map((n) => ({ ...n }));
+                      case "list_subscriptions":
+                        return data.subscriptions.map((s) => ({ ...s }));
+                      case "get_recent_logs":
+                        return data.logs.map((l) => ({ ...l }));
+                      case "get_core_statuses":
+                        return data.cores.map((c) => ({ ...c }));
+                      case "get_privilege_status":
+                        return { ...data.privilege };
+                      default:
+                        console.warn(`[ui-preview] unhandled mock invoke: ${cmd}`);
+                        return null;
+                    }
+                  },
+                };
+              },
+              { isMobile, data: buildPreviewData(isMobile) }
+            );
+          }
+
+          async function waitForPreviewReady(page) {
+            await page.goto(BASE_URL, { waitUntil: "domcontentloaded" });
+            await page.waitForFunction(
+              () => document.body.innerText.includes("预览示例"),
+              null,
+              { timeout: 30000 }
+            );
+            await page.evaluate(() => document.fonts.ready);
+          }
+
+          async function checkMobileOverflow(page, label) {
+            const metrics = await page.evaluate(() => ({
+              scrollWidth: document.documentElement.scrollWidth,
+              bodyScrollWidth: document.body.scrollWidth,
+              innerWidth: window.innerWidth,
+            }));
+            console.log(
+              `[375px overflow check] ${label}: scrollWidth=${metrics.scrollWidth}, bodyScrollWidth=${metrics.bodyScrollWidth}, innerWidth=${metrics.innerWidth}, ok=${metrics.scrollWidth <= metrics.innerWidth && metrics.bodyScrollWidth <= metrics.innerWidth}`
+            );
+            if (metrics.scrollWidth > metrics.innerWidth) {
+              throw new Error(
+                `Mobile horizontal overflow on ${label}: scrollWidth ${metrics.scrollWidth} > innerWidth ${metrics.innerWidth}`
+              );
+            }
+            if (metrics.bodyScrollWidth > metrics.innerWidth) {
+              throw new Error(
+                `Mobile horizontal overflow on ${label}: body scrollWidth ${metrics.bodyScrollWidth} > innerWidth ${metrics.innerWidth}`
+              );
+            }
+          }
+
+          const browser = await chromium.launch({ headless: true });
+          try {
+            // Desktop: 1200x780
+            const desktopContext = await browser.newContext({
+              viewport: { width: 1200, height: 780 },
+              deviceScaleFactor: 1,
+            });
+            const desktopPage = await desktopContext.newPage();
+            await addTauriMock(desktopPage, false);
+            await waitForPreviewReady(desktopPage);
+
+            await desktopPage.screenshot({
+              path: `${OUTPUT_DIR}/desktop-dashboard.png`,
+            });
+            console.log("Saved desktop-dashboard.png (1200x780)");
+
+            await desktopPage
+              .locator('nav[aria-label="主导航"] button', { hasText: "节点列表" })
+              .click();
+            await desktopPage.getByRole("heading", { name: "节点列表" }).waitFor();
+            await desktopPage.getByText("预览示例 · 香港 IPLC 01").waitFor();
+            await desktopPage.screenshot({
+              path: `${OUTPUT_DIR}/desktop-nodes.png`,
+            });
+            console.log("Saved desktop-nodes.png (1200x780)");
+
+            await desktopPage
+              .locator('nav[aria-label="主导航"] button', { hasText: "内核引擎" })
+              .click();
+            await desktopPage.getByText("桌面端多内核管理").waitFor();
+            await desktopPage.screenshot({
+              path: `${OUTPUT_DIR}/desktop-cores.png`,
+            });
+            console.log("Saved desktop-cores.png (1200x780)");
+
+            await desktopContext.close();
+
+            // Mobile: 375x812 iPhone-like viewport
+            const mobileContext = await browser.newContext({
+              viewport: { width: 375, height: 812 },
+              deviceScaleFactor: 1,
+              isMobile: true,
+              hasTouch: true,
+              userAgent:
+                "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+            });
+            const mobilePage = await mobileContext.newPage();
+            await addTauriMock(mobilePage, true);
+            await waitForPreviewReady(mobilePage);
+
+            await checkMobileOverflow(mobilePage, "连接总览页");
+            await mobilePage.screenshot({
+              path: `${OUTPUT_DIR}/mobile-dashboard.png`,
+            });
+            console.log("Saved mobile-dashboard.png (375x812)");
+
+            await mobilePage
+              .locator('nav[aria-label="底部导航"] button')
+              .filter({ hasText: /^节点$/ })
+              .click();
+            await mobilePage.getByRole("heading", { name: "节点列表" }).waitFor();
+            await mobilePage.getByText("预览示例 · 香港 IPLC 01").waitFor();
+            await checkMobileOverflow(mobilePage, "节点列表页");
+            await mobilePage.screenshot({
+              path: `${OUTPUT_DIR}/mobile-nodes.png`,
+            });
+            console.log("Saved mobile-nodes.png (375x812)");
+
+            await mobilePage
+              .locator('nav[aria-label="底部导航"] button')
+              .filter({ hasText: /^订阅$/ })
+              .click();
+            await mobilePage.getByRole("heading", { name: "订阅管理" }).waitFor();
+            await mobilePage.getByText("预览示例 · 主力机场订阅").waitFor();
+            await checkMobileOverflow(mobilePage, "订阅管理页");
+            await mobilePage.screenshot({
+              path: `${OUTPUT_DIR}/mobile-subscriptions.png`,
+            });
+            console.log("Saved mobile-subscriptions.png (375x812)");
+
+            await mobileContext.close();
+          } finally {
+            await browser.close();
+          }
+          NODE
+
+      - name: Stop Vite dev server
+        if: always()
+        run: |
+          if [ -f /tmp/vite.pid ]; then
+            VITE_PID=$(cat /tmp/vite.pid)
+            kill -- "-${VITE_PID}" 2>/dev/null || kill "${VITE_PID}" 2>/dev/null || true
+          fi
+          pkill -f "vite.*--port 1420" 2>/dev/null || true
+
+      - name: Upload UI screenshots artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcore-ui-screenshots
+          path: ui-screenshots/*.png
+          if-no-files-found: warn
