@@ -1,0 +1,11 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Default capability set for XCore main window",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "os:default",
+    "xcore-vpn:default"
+  ]
+}

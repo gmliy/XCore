@@ -1,0 +1,102 @@
+import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import type {
+  AppSettings,
+  CoreBinaryStatus,
+  CoreSelectionMode,
+  CoreType,
+  LatencyResult,
+  LogEntry,
+  PrivilegeStatus,
+  ProxyMode,
+  ProxyNode,
+  RuntimeStatus,
+  SubscriptionItem,
+} from "../types";
+
+export const xcoreApi = {
+  getRuntimeStatus: (): Promise<RuntimeStatus> =>
+    invoke<RuntimeStatus>("get_runtime_status"),
+
+  getSettings: (): Promise<AppSettings> => invoke<AppSettings>("get_settings"),
+
+  updateSettings: (settings: AppSettings): Promise<AppSettings> =>
+    invoke<AppSettings>("update_settings", { settings }),
+
+  listNodes: (): Promise<ProxyNode[]> => invoke<ProxyNode[]>("list_nodes"),
+
+  selectNode: (nodeId: string): Promise<RuntimeStatus> =>
+    invoke<RuntimeStatus>("select_node", { nodeId }),
+
+  testNodeLatency: (nodeId: string): Promise<LatencyResult> =>
+    invoke<LatencyResult>("test_node_latency", { nodeId }),
+
+  testAllLatencies: (): Promise<LatencyResult[]> =>
+    invoke<LatencyResult[]>("test_all_latencies"),
+
+  connectProxy: (): Promise<RuntimeStatus> =>
+    invoke<RuntimeStatus>("connect_proxy"),
+
+  disconnectProxy: (): Promise<RuntimeStatus> =>
+    invoke<RuntimeStatus>("disconnect_proxy"),
+
+  setProxyMode: (mode: ProxyMode): Promise<RuntimeStatus> =>
+    invoke<RuntimeStatus>("set_proxy_mode", { mode }),
+
+  setCoreSelection: (selection: CoreSelectionMode): Promise<RuntimeStatus> =>
+    invoke<RuntimeStatus>("set_core_selection", { selection }),
+
+  toggleSystemProxy: (enabled: boolean): Promise<RuntimeStatus> =>
+    invoke<RuntimeStatus>("toggle_system_proxy", { enabled }),
+
+  toggleTunMode: (enabled: boolean): Promise<RuntimeStatus> =>
+    invoke<RuntimeStatus>("toggle_tun_mode", { enabled }),
+
+  listSubscriptions: (): Promise<SubscriptionItem[]> =>
+    invoke<SubscriptionItem[]>("list_subscriptions"),
+
+  addSubscription: (
+    name: string,
+    url: string,
+    autoUpdateHours: number
+  ): Promise<SubscriptionItem> =>
+    invoke<SubscriptionItem>("add_subscription", {
+      name,
+      url,
+      autoUpdateHours,
+    }),
+
+  refreshSubscription: (subscriptionId: string): Promise<SubscriptionItem> =>
+    invoke<SubscriptionItem>("refresh_subscription", { subscriptionId }),
+
+  deleteSubscription: (subscriptionId: string): Promise<void> =>
+    invoke<void>("delete_subscription", { subscriptionId }),
+
+  importRawConfig: (name: string, content: string): Promise<SubscriptionItem> =>
+    invoke<SubscriptionItem>("import_raw_config", { name, content }),
+
+  getCoreStatuses: (): Promise<CoreBinaryStatus[]> =>
+    invoke<CoreBinaryStatus[]>("get_core_statuses"),
+
+  downloadCore: (core: CoreType): Promise<CoreBinaryStatus> =>
+    invoke<CoreBinaryStatus>("download_core", { core }),
+
+  downloadRulesets: (): Promise<string[]> =>
+    invoke<string[]>("download_rulesets"),
+
+  getPrivilegeStatus: (): Promise<PrivilegeStatus> =>
+    invoke<PrivilegeStatus>("get_privilege_status"),
+
+  installTunPrivilegeService: (): Promise<PrivilegeStatus> =>
+    invoke<PrivilegeStatus>("install_tun_privilege_service"),
+
+  getRecentLogs: (): Promise<LogEntry[]> => invoke<LogEntry[]>("get_recent_logs"),
+
+  clearLogs: (): Promise<void> => invoke<void>("clear_logs"),
+
+  onLogEvent: (cb: (entry: LogEntry) => void): Promise<UnlistenFn> =>
+    listen<LogEntry>("xcore://log", (event) => cb(event.payload)),
+
+  onStatusEvent: (cb: (status: RuntimeStatus) => void): Promise<UnlistenFn> =>
+    listen<RuntimeStatus>("xcore://status", (event) => cb(event.payload)),
+};

@@ -1,0 +1,14 @@
+node_modules/
+dist/
+target/
+src-tauri/target/
+src-tauri/gen/
+plugins/tauri-plugin-xcore-vpn/target/
+plugins/tauri-plugin-xcore-vpn/android/build/
+plugins/tauri-plugin-xcore-vpn/android/.gradle/
+plugins/tauri-plugin-xcore-vpn/ios/.build/
+*.log
+.DS_Store
+Thumbs.db
+.env
+.env.local
