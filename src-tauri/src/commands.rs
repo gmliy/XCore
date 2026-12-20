@@ -1074,9 +1074,12 @@ async fn run_traffic_poller(app: AppHandle, port: u16, secret: String) {
     };
 
     loop {
+        // Bind the check result to a local so the MutexGuard temporary is
+        // dropped before `state` goes out of scope (E0597 otherwise).
         let running = {
             let state = app.state::<AppState>();
-            state.core_manager.lock().await.is_running()
+            let running = state.core_manager.lock().await.is_running();
+            running
         };
         if !running {
             break;
