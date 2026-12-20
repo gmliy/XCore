@@ -108,4 +108,5 @@ class LibboxMobileEngine(
     override fun localDNSTransport(): LocalDNSTransport? = null
     override fun systemCertificates(): StringIterator? = null
     override fun sendNotification(notification: io.nekohasekai.libbox.Notification?) {}
+    override fun writeLog(message: String?) {}
 }

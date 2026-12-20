@@ -2,13 +2,13 @@
 import PackageDescription
 
 let package = Package(
-    name: "XCoreVpnPlugin",
-    platforms: [.iOS(.v15)],
+    name: "tauri-plugin-xcore-vpn",
+    platforms: [.macOS(.v10_13), .iOS(.v15)],
     products: [
         .library(
-            name: "XCoreVpnPlugin",
+            name: "tauri-plugin-xcore-vpn",
             type: .static,
-            targets: ["XCoreVpnPlugin"]
+            targets: ["tauri-plugin-xcore-vpn"]
         )
     ],
     dependencies: [
@@ -16,7 +16,7 @@ let package = Package(
     ],
     targets: [
         .target(
-            name: "XCoreVpnPlugin",
+            name: "tauri-plugin-xcore-vpn",
             dependencies: [
                 .byName(name: "Tauri")
             ],
