@@ -147,7 +147,7 @@ jobs:
           curl -fsSL --retry 3 -o "$work/sb.tgz" "$SB_URL"
           SB_SHA=$(asset_field "$SB_ASSET" digest <<<"$SB_JSON")
           case "$SB_SHA" in sha256:*) SB_SHA="${SB_SHA#sha256:}" ;; *) echo "no official sha256 for ${SB_ASSET}" >&2; exit 1 ;; esac
-          echo "$SB_SHA  ${SB_ASSET}" | (cd "$work" && shasum -a 256 -c -)
+          echo "$SB_SHA  sb.tgz" | (cd "$work" && shasum -a 256 -c -)
           tar -xzf "$work/sb.tgz" -C "$work"
           find "$work" -type f -name sing-box -maxdepth 3 -exec cp {} src-tauri/resources/cores/singbox/ \;
           echo "${SB_SHA} ${SB_TAG}" > src-tauri/resources/cores/singbox/sing-box.sha256
@@ -162,7 +162,7 @@ jobs:
           curl -fsSL --retry 3 -o "$work/mihomo.gz" "$MH_URL"
           MH_SHA=$(asset_field "$MH_ASSET" digest <<<"$MH_JSON")
           case "$MH_SHA" in sha256:*) MH_SHA="${MH_SHA#sha256:}" ;; *) echo "no official sha256 for ${MH_ASSET}" >&2; exit 1 ;; esac
-          echo "$MH_SHA  ${MH_ASSET}" | (cd "$work" && shasum -a 256 -c -)
+          echo "$MH_SHA  mihomo.gz" | (cd "$work" && shasum -a 256 -c -)
           gunzip -c "$work/mihomo.gz" > src-tauri/resources/cores/mihomo/mihomo
           echo "${MH_SHA} ${MH_TAG}" > src-tauri/resources/cores/mihomo/mihomo.sha256
 
@@ -175,7 +175,7 @@ jobs:
           echo "xray ${XR_TAG} -> ${XR_ASSET}"
           curl -fsSL --retry 3 -o "$work/xray.zip" "$XR_URL"
           read -r _ XR_SHA <<<"$(official_sha256 XTLS/Xray-core "$XR_ASSET")"
-          echo "$XR_SHA  ${XR_ASSET}" | (cd "$work" && shasum -a 256 -c -)
+          echo "$XR_SHA  xray.zip" | (cd "$work" && shasum -a 256 -c -)
           unzip -j -o "$work/xray.zip" "xray" -d src-tauri/resources/cores/xray/
           echo "${XR_SHA} ${XR_TAG}" > src-tauri/resources/cores/xray/xray.sha256
 
