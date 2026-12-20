@@ -12,25 +12,27 @@
     padding: 0;
     /* Lock the app to a pure light theme: never follow the OS dark mode. */
     color-scheme: light;
-    background-color: #ffffff;
-    color: #09090b;
+    /* Apple canvas gray-white; content cards sit on pure white above it. */
+    background-color: #f5f5f7;
+    color: #1d1d1f;
     overflow-x: hidden;
     line-break: strict;
     -webkit-tap-highlight-color: transparent;
   }
 
   body {
-    font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
-      "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display",
+      "SF Pro Text", "PingFang SC", "Helvetica Neue", "Segoe UI", Roboto,
       sans-serif;
     font-size: 14px;
     line-height: 1.55;
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
   }
 
   ::selection {
-    background-color: #09090b;
+    background-color: #111111;
     color: #ffffff;
   }
 

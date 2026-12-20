@@ -23,7 +23,7 @@ const MOBILE_ITEMS: { id: NavTab; label: string; icon: typeof Activity }[] = [
 export function BottomNav({ activeTab, onSelect }: BottomNavProps) {
   return (
     <nav
-      className="md:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-border bg-surface safe-bottom"
+      className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/85 backdrop-blur-xl border-t border-black/[0.06] safe-bottom"
       aria-label="底部导航"
     >
       <div className="grid grid-cols-5">
@@ -35,15 +35,19 @@ export function BottomNav({ activeTab, onSelect }: BottomNavProps) {
               key={item.id}
               type="button"
               onClick={() => onSelect(item.id)}
-              className={`flex flex-col items-center justify-center min-h-[52px] min-w-[44px] py-1.5 gap-1 text-[11px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${
+              className={`flex flex-col items-center justify-center min-h-[52px] min-w-[44px] py-1.5 gap-1 text-[11px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-black/20 ${
                 isActive
                   ? "text-ink-primary font-semibold"
                   : "text-ink-muted font-medium"
               }`}
               aria-current={isActive ? "page" : undefined}
             >
-              <Icon size={18} strokeWidth={isActive ? 2 : 1.5} aria-hidden="true" />
-              <span>{item.label}</span>
+              <Icon
+                size={19}
+                strokeWidth={isActive ? 1.9 : 1.5}
+                aria-hidden="true"
+              />
+              <span className="whitespace-nowrap">{item.label}</span>
             </button>
           );
         })}

@@ -16,6 +16,12 @@ interface SubscriptionViewProps {
   onDelete: (id: string) => Promise<void>;
 }
 
+const inputClass =
+  "w-full min-h-[44px] px-3.5 rounded-xl bg-canvas text-sm text-ink-primary placeholder:text-ink-muted transition focus:outline-none focus:bg-white focus:ring-2 focus:ring-black/15";
+
+const secondaryButtonClass =
+  "inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-full bg-black/[0.05] px-3.5 text-[13px] font-medium text-ink-primary transition duration-150 hover:bg-black/[0.08] active:scale-[0.98] disabled:opacity-40 disabled:active:scale-100";
+
 export function SubscriptionView({
   subscriptions,
   busy,
@@ -139,8 +145,10 @@ export function SubscriptionView({
     <div className="space-y-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-base font-semibold text-ink-primary">订阅管理</h2>
-          <p className="text-xs text-ink-muted">
+          <h2 className="text-[17px] font-semibold tracking-tight text-ink-primary">
+            订阅管理
+          </h2>
+          <p className="mt-0.5 text-xs text-ink-muted">
             支持 sing-box JSON、Clash/Mihomo YAML 与 Base64 通用节点 URI
           </p>
         </div>
@@ -150,9 +158,9 @@ export function SubscriptionView({
             type="button"
             onClick={() => setRawMode((v) => !v)}
             aria-label={rawMode ? "切换链接导入" : "导入文本配置"}
-            className="inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-surface px-3 text-sm font-medium text-ink-primary hover:bg-surface-subtle"
+            className={secondaryButtonClass}
           >
-            <FileCode2 size={16} strokeWidth={1.5} aria-hidden="true" />
+            <FileCode2 size={16} strokeWidth={1.6} aria-hidden="true" />
             <span>{rawMode ? "链接导入" : "文本导入"}</span>
           </button>
           <button
@@ -160,9 +168,9 @@ export function SubscriptionView({
             disabled={busy || qrBusy}
             onClick={() => fileInputRef.current?.click()}
             aria-label="扫码或图片导入"
-            className="inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-surface px-3 text-sm font-medium text-ink-primary hover:bg-surface-subtle disabled:opacity-50"
+            className={secondaryButtonClass}
           >
-            <QrCode size={16} strokeWidth={1.5} aria-hidden="true" />
+            <QrCode size={16} strokeWidth={1.6} aria-hidden="true" />
             <span>{qrBusy ? "识别中..." : "扫码导入"}</span>
           </button>
           <input
@@ -179,7 +187,7 @@ export function SubscriptionView({
       {notice && (
         <div
           role="status"
-          className="rounded-lg border border-border bg-surface-subtle px-3.5 py-2.5 text-sm text-ink-primary"
+          className="rounded-xl bg-white/70 border border-black/[0.05] px-3.5 py-2.5 text-sm text-ink-primary"
         >
           {notice}
         </div>
@@ -187,13 +195,13 @@ export function SubscriptionView({
 
       <form
         onSubmit={handleSubmit}
-        className="rounded-xl border border-border bg-surface p-4 space-y-3"
+        className="rounded-2xl border border-black/[0.05] bg-surface shadow-card p-4 sm:p-5 space-y-3.5"
       >
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="sm:col-span-2">
+          <div className="sm:col-span-2 min-w-0">
             <label
               htmlFor="sub-name"
-              className="block text-xs font-medium text-ink-secondary mb-1"
+              className="block text-xs font-medium text-ink-secondary mb-1.5"
             >
               名称
             </label>
@@ -203,15 +211,15 @@ export function SubscriptionView({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="例如：主用机场或自建节点"
-              className="w-full min-h-[44px] px-3 rounded-lg border border-border bg-surface text-ink-primary focus:outline-none focus:border-accent"
+              className={inputClass}
             />
           </div>
 
           {!rawMode && (
-            <div>
+            <div className="min-w-0">
               <label
                 htmlFor="sub-interval"
-                className="block text-xs font-medium text-ink-secondary mb-1"
+                className="block text-xs font-medium text-ink-secondary mb-1.5"
               >
                 自动更新周期（小时）
               </label>
@@ -222,7 +230,7 @@ export function SubscriptionView({
                 max={720}
                 value={autoHours}
                 onChange={(e) => setAutoHours(Number(e.target.value) || 0)}
-                className="w-full min-h-[44px] px-3 rounded-lg border border-border bg-surface text-ink-primary font-mono tabular-nums focus:outline-none focus:border-accent"
+                className={`${inputClass} font-mono tabular-nums`}
               />
             </div>
           )}
@@ -232,7 +240,7 @@ export function SubscriptionView({
           <div>
             <label
               htmlFor="sub-raw"
-              className="block text-xs font-medium text-ink-secondary mb-1"
+              className="block text-xs font-medium text-ink-secondary mb-1.5"
             >
               配置内容（sing-box JSON / Clash YAML / 节点 URI / Base64）
             </label>
@@ -242,14 +250,14 @@ export function SubscriptionView({
               value={rawContent}
               onChange={(e) => setRawContent(e.target.value)}
               placeholder="粘贴 vless:// / hysteria2:// / anytls:// / tuic:// / trojan:// / ss:// / vmess:// / snell:// 或完整 JSON/YAML"
-              className="w-full p-3 rounded-lg border border-border bg-surface text-ink-primary font-mono focus:outline-none focus:border-accent"
+              className="w-full p-3.5 rounded-xl bg-canvas text-ink-primary font-mono text-xs placeholder:text-ink-muted transition focus:outline-none focus:bg-white focus:ring-2 focus:ring-black/15"
             />
           </div>
         ) : (
           <div>
             <label
               htmlFor="sub-url"
-              className="block text-xs font-medium text-ink-secondary mb-1"
+              className="block text-xs font-medium text-ink-secondary mb-1.5"
             >
               订阅地址（日志与界面自动脱敏保存）
             </label>
@@ -259,7 +267,7 @@ export function SubscriptionView({
               value={url}
               onChange={(e) => setUrl(e.target.value)}
               placeholder="https://example.com/sub"
-              className="w-full min-h-[44px] px-3 rounded-lg border border-border bg-surface text-ink-primary font-mono focus:outline-none focus:border-accent"
+              className={`${inputClass} font-mono`}
             />
           </div>
         )}
@@ -274,15 +282,15 @@ export function SubscriptionView({
           <button
             type="submit"
             disabled={busy}
-            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-accent px-4 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-50"
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-accent px-5 text-sm font-medium text-white transition duration-150 hover:bg-accent-hover active:scale-[0.98] disabled:opacity-40 disabled:active:scale-100"
           >
-            <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
+            <Plus size={16} strokeWidth={1.8} aria-hidden="true" />
             <span>{busy ? "解析中..." : rawMode ? "解析并保存" : "添加并拉取"}</span>
           </button>
         </div>
       </form>
 
-      <div className="rounded-xl border border-border bg-surface divide-y divide-border overflow-hidden">
+      <div className="rounded-2xl border border-black/[0.05] bg-surface shadow-card divide-y divide-black/[0.06] overflow-hidden">
         {subscriptions.length === 0 ? (
           <div className="p-8 text-center text-sm text-ink-muted">
             尚未添加任何订阅。
@@ -294,11 +302,11 @@ export function SubscriptionView({
               className="flex items-center justify-between gap-3 px-4 py-3.5"
             >
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 min-w-0">
                   <span className="text-sm font-medium text-ink-primary truncate">
                     {sub.name}
                   </span>
-                  <span className="shrink-0 rounded border border-border bg-surface-subtle px-1.5 py-0.5 text-[11px] font-mono text-ink-secondary uppercase">
+                  <span className="shrink-0 rounded-md bg-black/[0.05] px-1.5 py-0.5 text-[11px] font-mono text-ink-secondary uppercase">
                     {sub.format}
                   </span>
                 </div>
@@ -322,18 +330,18 @@ export function SubscriptionView({
                   disabled={busy}
                   onClick={() => onRefresh(sub.id)}
                   aria-label={`更新订阅 ${sub.name}`}
-                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary disabled:opacity-50"
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-black/[0.05] hover:text-ink-primary disabled:opacity-40"
                 >
-                  <RefreshCw size={16} strokeWidth={1.5} />
+                  <RefreshCw size={16} strokeWidth={1.6} />
                 </button>
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() => onDelete(sub.id)}
                   aria-label={`删除订阅 ${sub.name}`}
-                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary disabled:opacity-50"
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-black/[0.05] hover:text-ink-primary disabled:opacity-40"
                 >
-                  <Trash2 size={16} strokeWidth={1.5} />
+                  <Trash2 size={16} strokeWidth={1.6} />
                 </button>
               </div>
             </div>

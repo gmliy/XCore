@@ -12,6 +12,7 @@ import {
   Upload,
 } from "lucide-react";
 import { xcoreApi } from "../api/tauri";
+import { ToggleSwitch } from "./ToggleSwitch";
 import type { AppSettings, PlatformKind, UpdateInfo } from "../types";
 
 interface RoutingViewProps {
@@ -31,6 +32,15 @@ function parseRuleLines(text: string): string[] {
     .map((line) => line.trim())
     .filter((line) => line.length > 0);
 }
+
+const inputClass =
+  "w-full min-h-[44px] px-3.5 rounded-xl bg-canvas text-sm text-ink-primary font-mono placeholder:text-ink-muted transition focus:outline-none focus:bg-white focus:ring-2 focus:ring-black/15";
+
+const textareaClass =
+  "w-full resize-y rounded-xl bg-canvas p-3.5 font-mono text-xs text-ink-primary placeholder:text-ink-muted transition focus:outline-none focus:bg-white focus:ring-2 focus:ring-black/15";
+
+const secondaryButtonClass =
+  "inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-black/[0.05] px-3.5 text-[13px] font-medium text-ink-primary transition duration-150 hover:bg-black/[0.08] active:scale-[0.98] disabled:opacity-40 disabled:active:scale-100";
 
 export function RoutingView({
   settings,
@@ -154,11 +164,11 @@ export function RoutingView({
   return (
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base font-semibold text-ink-primary">
+        <div className="min-w-0">
+          <h2 className="text-[17px] font-semibold tracking-tight text-ink-primary">
             分流与 DNS 防泄漏
           </h2>
-          <p className="text-xs text-ink-muted">
+          <p className="mt-0.5 text-xs text-ink-muted">
             国内直连（geosite-cn / geoip-cn）、局域网私有 IP 直连、FakeIP 与国内外 DoH 分流
           </p>
         </div>
@@ -167,20 +177,20 @@ export function RoutingView({
           type="button"
           disabled={busy}
           onClick={onDownloadRulesets}
-          className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-border bg-surface px-4 text-sm font-medium text-ink-primary hover:bg-surface-subtle disabled:opacity-50"
+          className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-black/[0.05] px-4 text-[13px] font-medium text-ink-primary transition duration-150 hover:bg-black/[0.08] active:scale-[0.98] disabled:opacity-40 disabled:active:scale-100"
         >
-          <Download size={16} strokeWidth={1.5} aria-hidden="true" />
+          <Download size={15} strokeWidth={1.6} aria-hidden="true" />
           <span>更新规则集 (.srs)</span>
         </button>
       </div>
 
       <form
         onSubmit={handleSave}
-        className="rounded-xl border border-border bg-surface p-4 sm:p-5 space-y-4"
+        className="rounded-2xl border border-black/[0.05] bg-surface shadow-card p-4 sm:p-5 space-y-4"
       >
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <label className="flex items-center justify-between rounded-lg border border-border bg-surface-subtle px-4 py-3 cursor-pointer">
-            <div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="flex items-center justify-between gap-3 rounded-xl bg-canvas px-4 py-3">
+            <div className="min-w-0">
               <div className="text-sm font-medium text-ink-primary">
                 FakeIP DNS 映射
               </div>
@@ -188,18 +198,15 @@ export function RoutingView({
                 减少远程解析延迟并防止本地 DNS 泄漏
               </div>
             </div>
-            <input
-              type="checkbox"
+            <ToggleSwitch
               checked={draft.fakeip_enabled}
-              onChange={(e) =>
-                setDraft({ ...draft, fakeip_enabled: e.target.checked })
-              }
-              className="h-5 w-5 accent-accent"
+              onChange={(next) => setDraft({ ...draft, fakeip_enabled: next })}
+              label="FakeIP DNS 映射"
             />
-          </label>
+          </div>
 
-          <label className="flex items-center justify-between rounded-lg border border-border bg-surface-subtle px-4 py-3 cursor-pointer">
-            <div>
+          <div className="flex items-center justify-between gap-3 rounded-xl bg-canvas px-4 py-3">
+            <div className="min-w-0">
               <div className="text-sm font-medium text-ink-primary">
                 IPv4 / IPv6 双栈
               </div>
@@ -207,22 +214,19 @@ export function RoutingView({
                 同时路由 AAAA 记录与 IPv6 TUN 地址段
               </div>
             </div>
-            <input
-              type="checkbox"
+            <ToggleSwitch
               checked={draft.ipv6_enabled}
-              onChange={(e) =>
-                setDraft({ ...draft, ipv6_enabled: e.target.checked })
-              }
-              className="h-5 w-5 accent-accent"
+              onChange={(next) => setDraft({ ...draft, ipv6_enabled: next })}
+              label="IPv4 / IPv6 双栈"
             />
-          </label>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
+          <div className="min-w-0">
             <label
               htmlFor="cn-dns"
-              className="block text-xs font-medium text-ink-secondary mb-1"
+              className="block text-xs font-medium text-ink-secondary mb-1.5"
             >
               国内直连 DoH 服务器
             </label>
@@ -231,14 +235,14 @@ export function RoutingView({
               type="text"
               value={draft.cn_dns}
               onChange={(e) => setDraft({ ...draft, cn_dns: e.target.value })}
-              className="w-full min-h-[44px] px-3 rounded-lg border border-border bg-surface text-ink-primary font-mono focus:outline-none focus:border-accent"
+              className={inputClass}
             />
           </div>
 
-          <div>
+          <div className="min-w-0">
             <label
               htmlFor="remote-dns"
-              className="block text-xs font-medium text-ink-secondary mb-1"
+              className="block text-xs font-medium text-ink-secondary mb-1.5"
             >
               海外代理 DoH 服务器
             </label>
@@ -246,10 +250,8 @@ export function RoutingView({
               id="remote-dns"
               type="text"
               value={draft.remote_dns}
-              onChange={(e) =>
-                setDraft({ ...draft, remote_dns: e.target.value })
-              }
-              className="w-full min-h-[44px] px-3 rounded-lg border border-border bg-surface text-ink-primary font-mono focus:outline-none focus:border-accent"
+              onChange={(e) => setDraft({ ...draft, remote_dns: e.target.value })}
+              className={inputClass}
             />
           </div>
         </div>
@@ -257,7 +259,7 @@ export function RoutingView({
         <div>
           <label
             htmlFor="mixed-port"
-            className="block text-xs font-medium text-ink-secondary mb-1"
+            className="block text-xs font-medium text-ink-secondary mb-1.5"
           >
             本地 Mixed 端口（强制绑定 127.0.0.1）
           </label>
@@ -276,15 +278,15 @@ export function RoutingView({
                 ),
               })
             }
-            className="w-full sm:w-48 min-h-[44px] px-3 rounded-lg border border-border bg-surface text-ink-primary font-mono tabular-nums focus:outline-none focus:border-accent"
+            className={`${inputClass} sm:w-48 tabular-nums`}
           />
         </div>
 
-        <div className="space-y-3 border-t border-border pt-4">
+        <div className="space-y-3 border-t border-black/[0.06] pt-4">
           <div className="flex items-center gap-2 text-sm font-semibold text-ink-primary">
             <Route
-              size={18}
-              strokeWidth={1.5}
+              size={17}
+              strokeWidth={1.6}
               className="text-ink-secondary"
               aria-hidden="true"
             />
@@ -297,7 +299,7 @@ export function RoutingView({
             <div className="min-w-0">
               <label
                 htmlFor="direct-rules"
-                className="block text-xs font-medium text-ink-secondary mb-1"
+                className="block text-xs font-medium text-ink-secondary mb-1.5"
               >
                 强制直连
               </label>
@@ -307,13 +309,13 @@ export function RoutingView({
                 value={directText}
                 onChange={(e) => setDirectText(e.target.value)}
                 placeholder={"example.com\n192.168.0.0/24"}
-                className="w-full resize-y rounded-lg border border-border bg-surface p-3 font-mono text-xs text-ink-primary focus:outline-none focus:border-accent"
+                className={textareaClass}
               />
             </div>
             <div className="min-w-0">
               <label
                 htmlFor="proxy-rules"
-                className="block text-xs font-medium text-ink-secondary mb-1"
+                className="block text-xs font-medium text-ink-secondary mb-1.5"
               >
                 强制代理
               </label>
@@ -323,18 +325,18 @@ export function RoutingView({
                 value={proxyText}
                 onChange={(e) => setProxyText(e.target.value)}
                 placeholder={"openai.com\n2000:db8::/32"}
-                className="w-full resize-y rounded-lg border border-border bg-surface p-3 font-mono text-xs text-ink-primary focus:outline-none focus:border-accent"
+                className={textareaClass}
               />
             </div>
           </div>
         </div>
 
         {platform === "android" && (
-          <div className="space-y-3 border-t border-border pt-4">
+          <div className="space-y-3 border-t border-black/[0.06] pt-4">
             <div className="flex items-center gap-2 text-sm font-semibold text-ink-primary">
               <Smartphone
-                size={18}
-                strokeWidth={1.5}
+                size={17}
+                strokeWidth={1.6}
                 className="text-ink-secondary"
                 aria-hidden="true"
               />
@@ -349,7 +351,7 @@ export function RoutingView({
               value={bypassText}
               onChange={(e) => setBypassText(e.target.value)}
               placeholder={"com.tencent.mm\ncom.eg.android.AlipayGphone"}
-              className="w-full resize-y rounded-lg border border-border bg-surface p-3 font-mono text-xs text-ink-primary focus:outline-none focus:border-accent"
+              className={textareaClass}
             />
           </div>
         )}
@@ -360,19 +362,19 @@ export function RoutingView({
           <button
             type="submit"
             disabled={busy}
-            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-accent px-4 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-50"
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-accent px-5 text-sm font-medium text-white transition duration-150 hover:bg-accent-hover active:scale-[0.98] disabled:opacity-40 disabled:active:scale-100"
           >
-            <Save size={16} strokeWidth={1.5} aria-hidden="true" />
+            <Save size={16} strokeWidth={1.8} aria-hidden="true" />
             <span>保存配置</span>
           </button>
         </div>
       </form>
 
-      <section className="space-y-3 rounded-xl border border-border bg-surface p-4 sm:p-5">
+      <section className="rounded-2xl border border-black/[0.05] bg-surface shadow-card p-4 sm:p-5 space-y-3">
         <div className="flex items-center gap-2 text-sm font-semibold text-ink-primary">
           <Archive
-            size={18}
-            strokeWidth={1.5}
+            size={17}
+            strokeWidth={1.6}
             className="text-ink-secondary"
             aria-hidden="true"
           />
@@ -392,36 +394,36 @@ export function RoutingView({
             type="button"
             disabled={checkingUpdate || backupBusy}
             onClick={handleCheckUpdates}
-            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-surface px-3 text-sm font-medium text-ink-primary hover:bg-surface-subtle disabled:opacity-50"
+            className={secondaryButtonClass}
           >
-            <RefreshCw size={15} strokeWidth={1.5} aria-hidden="true" />
+            <RefreshCw size={15} strokeWidth={1.6} aria-hidden="true" />
             <span>{checkingUpdate ? "检查中..." : "检查更新"}</span>
           </button>
           <button
             type="button"
             disabled={backupBusy}
             onClick={handleOpenRelease}
-            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-surface px-3 text-sm font-medium text-ink-primary hover:bg-surface-subtle disabled:opacity-50"
+            className={secondaryButtonClass}
           >
-            <ExternalLink size={15} strokeWidth={1.5} aria-hidden="true" />
+            <ExternalLink size={15} strokeWidth={1.6} aria-hidden="true" />
             <span>Release 页面</span>
           </button>
           <button
             type="button"
             disabled={checkingUpdate || backupBusy}
             onClick={handleExportBackup}
-            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-surface px-3 text-sm font-medium text-ink-primary hover:bg-surface-subtle disabled:opacity-50"
+            className={secondaryButtonClass}
           >
-            <Download size={15} strokeWidth={1.5} aria-hidden="true" />
+            <Download size={15} strokeWidth={1.6} aria-hidden="true" />
             <span>{backupBusy ? "处理中..." : "导出备份"}</span>
           </button>
           <button
             type="button"
             disabled={checkingUpdate || backupBusy}
             onClick={handleImportBackup}
-            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-surface px-3 text-sm font-medium text-ink-primary hover:bg-surface-subtle disabled:opacity-50"
+            className={secondaryButtonClass}
           >
-            <Upload size={15} strokeWidth={1.5} aria-hidden="true" />
+            <Upload size={15} strokeWidth={1.6} aria-hidden="true" />
             <span>导入备份</span>
           </button>
         </div>

@@ -35,35 +35,33 @@ export function CoreManagerView({
 }: CoreManagerViewProps) {
   return (
     <div className="space-y-4">
-      <div>
-        <h2 className="text-base font-semibold text-ink-primary">
+      <div className="min-w-0">
+        <h2 className="text-[17px] font-semibold tracking-tight text-ink-primary">
           桌面端多内核管理
         </h2>
-        <p className="text-xs text-ink-muted">
+        <p className="mt-0.5 text-xs text-ink-muted">
           按需下载二进制并执行 SHA256 校验，切换内核前自动校验新配置文件
         </p>
       </div>
 
-      <div className="space-y-3">
+      <div className="rounded-2xl border border-black/[0.05] bg-surface shadow-card divide-y divide-black/[0.06] overflow-hidden">
         {cores.map((item) => {
           const meta = CORE_META[item.core];
           const downloading = busyCore === item.core;
           return (
             <div
               key={item.core}
-              className="rounded-xl border border-border bg-surface p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
             >
               <div className="min-w-0 space-y-1">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="text-sm font-semibold text-ink-primary">
                     {meta.title}
                   </span>
                   {item.installed && (
-                    <span className="inline-flex items-center gap-1 text-xs font-medium text-ink-primary">
-                      <CheckCircle2 size={14} strokeWidth={1.5} />
-                      <span>
-                        {item.sha256_verified ? "已校验" : "已就绪"}
-                      </span>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-black/[0.05] px-2 py-0.5 text-[11px] font-medium text-ink-secondary">
+                      <CheckCircle2 size={12} strokeWidth={1.8} />
+                      <span>{item.sha256_verified ? "已校验" : "已就绪"}</span>
                     </span>
                   )}
                 </div>
@@ -77,9 +75,9 @@ export function CoreManagerView({
                 type="button"
                 disabled={downloading}
                 onClick={() => onDownloadCore(item.core)}
-                className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-border bg-surface px-4 text-sm font-medium text-ink-primary hover:bg-surface-subtle disabled:opacity-50"
+                className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-black/[0.05] px-4 text-[13px] font-medium text-ink-primary transition duration-150 hover:bg-black/[0.08] active:scale-[0.98] disabled:opacity-40 disabled:active:scale-100"
               >
-                <Download size={16} strokeWidth={1.5} aria-hidden="true" />
+                <Download size={15} strokeWidth={1.6} aria-hidden="true" />
                 <span>
                   {downloading
                     ? "下载校验中..."
@@ -94,10 +92,15 @@ export function CoreManagerView({
       </div>
 
       {privilege && (
-        <section className="rounded-xl border border-border bg-surface p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="space-y-1">
+        <section className="rounded-2xl border border-black/[0.05] bg-surface shadow-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="min-w-0 space-y-1">
             <div className="flex items-center gap-2 text-sm font-semibold text-ink-primary">
-              <ShieldCheck size={18} strokeWidth={1.5} className="text-ink-secondary" />
+              <ShieldCheck
+                size={17}
+                strokeWidth={1.6}
+                className="text-ink-secondary"
+                aria-hidden="true"
+              />
               <span>TUN 提权服务（{privilege.mechanism}）</span>
             </div>
             <p className="text-xs text-ink-secondary">
@@ -110,7 +113,7 @@ export function CoreManagerView({
             type="button"
             disabled={busyPrivilege}
             onClick={onInstallPrivilege}
-            className="inline-flex min-h-[44px] shrink-0 items-center justify-center whitespace-nowrap rounded-lg bg-accent px-4 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-50"
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center whitespace-nowrap rounded-full bg-accent px-5 text-sm font-medium text-white transition duration-150 hover:bg-accent-hover active:scale-[0.98] disabled:opacity-40 disabled:active:scale-100"
           >
             {busyPrivilege ? "安装中..." : "安装 / 修复提权服务"}
           </button>

@@ -1,5 +1,4 @@
 import {
-  ArrowUpDown,
   Cpu,
   Globe,
   Network,
@@ -7,6 +6,7 @@ import {
   Shield,
   SlidersHorizontal,
 } from "lucide-react";
+import { ToggleSwitch } from "./ToggleSwitch";
 import type {
   AppSettings,
   CoreSelectionMode,
@@ -67,6 +67,29 @@ function formatUptime(secs: number): string {
   ).padStart(2, "0")}`;
 }
 
+function HeroMetric({
+  label,
+  value,
+  mono = true,
+}: {
+  label: string;
+  value: string;
+  mono?: boolean;
+}) {
+  return (
+    <div className="min-w-0 rounded-xl bg-canvas px-3.5 py-3">
+      <div className="text-[11px] text-ink-muted">{label}</div>
+      <div
+        className={`mt-0.5 truncate text-[15px] font-semibold text-ink-primary tabular-nums ${
+          mono ? "font-mono" : ""
+        }`}
+      >
+        {value}
+      </div>
+    </div>
+  );
+}
+
 export function ConnectionPanel({
   status,
   settings,
@@ -82,17 +105,18 @@ export function ConnectionPanel({
 }: ConnectionPanelProps) {
   return (
     <div className="space-y-4">
-      <section className="rounded-xl border border-border bg-surface p-4 sm:p-5">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="space-y-1 min-w-0">
-            <div className="flex items-center gap-2">
+      {/* Hero status card */}
+      <section className="rounded-2xl border border-black/[0.05] bg-surface shadow-card p-5 sm:p-7">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 sm:gap-6">
+          <div className="space-y-1.5 min-w-0">
+            <div className="flex items-center gap-2.5">
               <span
                 className={`h-2.5 w-2.5 rounded-full shrink-0 ${
                   status.connected ? "bg-status-connected" : "bg-status-idle"
                 }`}
                 aria-hidden="true"
               />
-              <h1 className="text-lg font-semibold text-ink-primary">
+              <h1 className="text-[22px] sm:text-[26px] leading-tight font-semibold tracking-tight text-ink-primary">
                 {status.connected
                   ? isMobile
                     ? "VPN 已连接"
@@ -104,7 +128,7 @@ export function ConnectionPanel({
             </div>
             <p className="text-sm text-ink-secondary truncate">
               {status.active_node_name
-                ? `当前节点：${status.active_node_name}`
+                ? `当前节点 · ${status.active_node_name}`
                 : "尚未选择节点，请先添加订阅并选择出口节点"}
             </p>
           </div>
@@ -113,9 +137,9 @@ export function ConnectionPanel({
             type="button"
             disabled={busy}
             onClick={onToggleConnect}
-            className="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-accent px-5 text-sm font-medium text-white transition-colors duration-150 hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-50 sm:w-auto sm:min-w-[136px]"
+            className="inline-flex min-h-[48px] w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-accent px-7 text-[15px] font-medium text-white transition duration-150 hover:bg-accent-hover active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black/25 focus-visible:ring-offset-2 disabled:opacity-40 disabled:active:scale-100 sm:w-auto sm:min-w-[148px]"
           >
-            <Power size={18} strokeWidth={1.5} aria-hidden="true" />
+            <Power size={18} strokeWidth={1.8} aria-hidden="true" />
             <span>
               {busy
                 ? "处理中..."
@@ -133,93 +157,50 @@ export function ConnectionPanel({
         {status.last_error && (
           <div
             role="alert"
-            className="mt-4 rounded-lg border border-border bg-surface-subtle px-3.5 py-2.5 text-sm text-ink-primary"
+            className="mt-4 rounded-xl bg-canvas px-3.5 py-2.5 text-sm text-ink-primary"
           >
             {status.last_error}
           </div>
         )}
 
-        <div className="mt-5 grid grid-cols-2 md:grid-cols-4 gap-3 pt-4 border-t border-border">
-          <div className="min-w-0 rounded-lg border border-border bg-surface-subtle px-3 py-2.5">
-            <div className="text-xs text-ink-muted">运行内核</div>
-            <div className="mt-0.5 text-sm font-semibold text-ink-primary font-mono">
-              {status.active_core}
-            </div>
-          </div>
-          <div className="min-w-0 rounded-lg border border-border bg-surface-subtle px-3 py-2.5">
-            <div className="text-xs text-ink-muted">连接时长</div>
-            <div className="mt-0.5 text-sm font-semibold text-ink-primary font-mono tabular-nums">
-              {status.connected ? formatUptime(status.uptime_secs) : "00:00:00"}
-            </div>
-          </div>
-          <div className="min-w-0 rounded-lg border border-border bg-surface-subtle px-3 py-2.5">
-            <div className="text-xs text-ink-muted">
-              {isMobile ? "网络状态" : "本地监听"}
-            </div>
-            <div className="mt-0.5 text-sm font-semibold text-ink-primary font-mono tabular-nums">
-              {isMobile
-                ? status.network_type
-                : `127.0.0.1:${status.mixed_port}`}
-            </div>
-          </div>
-          <div className="min-w-0 rounded-lg border border-border bg-surface-subtle px-3 py-2.5">
-            <div className="text-xs text-ink-muted">分流模式</div>
-            <div className="mt-0.5 text-sm font-semibold text-ink-primary">
-              {MODE_OPTIONS.find((m) => m.value === status.proxy_mode)?.label ??
-                status.proxy_mode}
-            </div>
-          </div>
+        <div className="mt-6 grid grid-cols-2 md:grid-cols-4 gap-2.5">
+          <HeroMetric label="运行内核" value={status.active_core} />
+          <HeroMetric
+            label="连接时长"
+            value={status.connected ? formatUptime(status.uptime_secs) : "00:00:00"}
+          />
+          <HeroMetric label="下载速度" value={formatSpeed(traffic?.down_speed ?? 0)} />
+          <HeroMetric label="上传速度" value={formatSpeed(traffic?.up_speed ?? 0)} />
+        </div>
+
+        <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl bg-canvas px-3.5 py-2.5 text-xs">
+          <span className="text-ink-secondary">
+            本次流量{" "}
+            <span className="font-mono text-ink-primary tabular-nums">
+              ↓{formatBytes(traffic?.session_down ?? 0)} ↑
+              {formatBytes(traffic?.session_up ?? 0)}
+            </span>
+          </span>
+          <span className="text-ink-muted tabular-nums">
+            {isMobile
+              ? status.network_type
+              : `本地监听 127.0.0.1:${status.mixed_port}`}
+          </span>
+          <span className="sm:ml-auto text-ink-muted">
+            {status.clash_api_port
+              ? "Clash API 实时统计"
+              : "当前内核无流量接口"}
+          </span>
         </div>
       </section>
 
-      {!isMobile && (
-        <section className="rounded-xl border border-border bg-surface p-4 sm:p-5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-sm font-semibold text-ink-primary">
-              <ArrowUpDown
-                size={18}
-                strokeWidth={1.5}
-                className="text-ink-secondary"
-                aria-hidden="true"
-              />
-              <span>实时流量</span>
-            </div>
-            <span className="text-xs text-ink-muted">
-              {status.clash_api_port
-                ? "Clash API 实时统计"
-                : "当前内核无流量接口"}
-            </span>
-          </div>
-          <div className="mt-3 grid grid-cols-3 gap-2">
-            <div className="min-w-0 rounded-lg border border-border bg-surface-subtle px-3 py-2.5">
-              <div className="text-xs text-ink-muted">下载速度</div>
-              <div className="mt-0.5 truncate font-mono text-sm font-semibold text-ink-primary tabular-nums">
-                {formatSpeed(traffic?.down_speed ?? 0)}
-              </div>
-            </div>
-            <div className="min-w-0 rounded-lg border border-border bg-surface-subtle px-3 py-2.5">
-              <div className="text-xs text-ink-muted">上传速度</div>
-              <div className="mt-0.5 truncate font-mono text-sm font-semibold text-ink-primary tabular-nums">
-                {formatSpeed(traffic?.up_speed ?? 0)}
-              </div>
-            </div>
-            <div className="min-w-0 rounded-lg border border-border bg-surface-subtle px-3 py-2.5">
-              <div className="text-xs text-ink-muted">本次流量</div>
-              <div className="mt-0.5 truncate font-mono text-sm font-semibold text-ink-primary tabular-nums">
-                ↓{formatBytes(traffic?.session_down ?? 0)} ↑
-                {formatBytes(traffic?.session_up ?? 0)}
-              </div>
-            </div>
-          </div>
-        </section>
-      )}
-
-      <section className="space-y-4 rounded-xl border border-border bg-surface p-4 sm:p-5">
+      {/* Proxy mode segmented control */}
+      <section className="rounded-2xl border border-black/[0.05] bg-surface shadow-card p-4 sm:p-5 space-y-3.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-sm font-semibold text-ink-primary">
             <SlidersHorizontal
-              size={18}
-              strokeWidth={1.5}
+              size={17}
+              strokeWidth={1.6}
               className="text-ink-secondary"
               aria-hidden="true"
             />
@@ -228,15 +209,15 @@ export function ConnectionPanel({
           <button
             type="button"
             onClick={onNavigateNodes}
-            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap min-h-[44px] rounded-lg px-2 text-sm font-medium text-ink-primary hover:bg-surface-subtle sm:min-h-[40px]"
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap min-h-[40px] rounded-full px-3 text-[13px] font-medium text-ink-secondary transition-colors hover:bg-black/[0.05] hover:text-ink-primary"
           >
-            <Globe size={16} strokeWidth={1.5} aria-hidden="true" />
+            <Globe size={15} strokeWidth={1.6} aria-hidden="true" />
             <span>切换节点</span>
           </button>
         </div>
 
         <div
-          className="grid grid-cols-3 gap-1 rounded-lg bg-surface-subtle p-1"
+          className="grid grid-cols-3 gap-1 rounded-xl bg-track/80 p-1"
           role="radiogroup"
           aria-label="分流模式"
         >
@@ -250,10 +231,10 @@ export function ConnectionPanel({
                 aria-checked={active}
                 disabled={busy}
                 onClick={() => onModeChange(option.value)}
-                className={`min-h-[40px] whitespace-nowrap rounded-md border px-2 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                className={`min-h-[40px] whitespace-nowrap rounded-lg px-2 text-[13px] transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black/20 ${
                   active
-                    ? "border-border bg-surface text-ink-primary shadow-sm"
-                    : "border-transparent text-ink-secondary hover:text-ink-primary"
+                    ? "bg-white text-ink-primary font-medium shadow-seg"
+                    : "text-ink-secondary font-normal hover:text-ink-primary"
                 }`}
               >
                 {option.label}
@@ -263,14 +244,15 @@ export function ConnectionPanel({
         </div>
       </section>
 
+      {/* Desktop-only: core selector + system proxy / TUN toggles */}
       {!isMobile && (
-        <section className="space-y-5 rounded-xl border border-border bg-surface p-4 sm:p-5">
+        <section className="rounded-2xl border border-black/[0.05] bg-surface shadow-card p-4 sm:p-5 space-y-5">
           <div className="space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-sm font-semibold text-ink-primary">
                 <Cpu
-                  size={18}
-                  strokeWidth={1.5}
+                  size={17}
+                  strokeWidth={1.6}
                   className="text-ink-secondary"
                   aria-hidden="true"
                 />
@@ -284,19 +266,25 @@ export function ConnectionPanel({
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-1 rounded-lg bg-surface-subtle p-1 sm:grid-cols-4">
+            <div
+              className="grid grid-cols-2 gap-1 rounded-xl bg-track/80 p-1 sm:grid-cols-4"
+              role="radiogroup"
+              aria-label="内核选择器"
+            >
               {CORE_OPTIONS.map((option) => {
                 const active = settings.core_selection === option.value;
                 return (
                   <button
                     key={option.value}
                     type="button"
+                    role="radio"
+                    aria-checked={active}
                     disabled={busy}
                     onClick={() => onCoreChange(option.value)}
-                    className={`min-h-[40px] whitespace-nowrap rounded-md border px-2 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                    className={`min-h-[40px] whitespace-nowrap rounded-lg px-2 text-[13px] transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black/20 ${
                       active
-                        ? "border-border bg-surface text-ink-primary shadow-sm"
-                        : "border-transparent text-ink-secondary hover:text-ink-primary"
+                        ? "bg-white text-ink-primary font-medium shadow-seg"
+                        : "text-ink-secondary font-normal hover:text-ink-primary"
                     }`}
                   >
                     {option.label}
@@ -306,12 +294,12 @@ export function ConnectionPanel({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-4 border-t border-border">
-            <div className="flex items-center justify-between rounded-lg border border-border bg-surface-subtle px-4 py-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-4 border-t border-black/[0.06]">
+            <div className="flex items-center justify-between gap-3 rounded-xl bg-canvas px-4 py-3">
               <div className="flex items-center gap-3 min-w-0">
                 <Network
                   size={18}
-                  strokeWidth={1.5}
+                  strokeWidth={1.6}
                   className="text-ink-secondary shrink-0"
                   aria-hidden="true"
                 />
@@ -324,33 +312,19 @@ export function ConnectionPanel({
                   </div>
                 </div>
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={status.system_proxy_enabled}
+              <ToggleSwitch
+                checked={status.system_proxy_enabled}
                 disabled={busy}
-                onClick={() => onToggleSystemProxy(!status.system_proxy_enabled)}
-                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-                  status.system_proxy_enabled
-                    ? "bg-accent border-accent"
-                    : "bg-border-strong border-border-strong"
-                }`}
-              >
-                <span
-                  className={`inline-block h-4 w-4 rounded-full bg-white transition-transform duration-150 ${
-                    status.system_proxy_enabled
-                      ? "translate-x-5"
-                      : "translate-x-1"
-                  }`}
-                />
-              </button>
+                onChange={onToggleSystemProxy}
+                label="系统代理"
+              />
             </div>
 
-            <div className="flex items-center justify-between rounded-lg border border-border bg-surface-subtle px-4 py-3">
+            <div className="flex items-center justify-between gap-3 rounded-xl bg-canvas px-4 py-3">
               <div className="flex items-center gap-3 min-w-0">
                 <Shield
                   size={18}
-                  strokeWidth={1.5}
+                  strokeWidth={1.6}
                   className="text-ink-secondary shrink-0"
                   aria-hidden="true"
                 />
@@ -363,24 +337,12 @@ export function ConnectionPanel({
                   </div>
                 </div>
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={status.tun_enabled}
+              <ToggleSwitch
+                checked={status.tun_enabled}
                 disabled={busy}
-                onClick={() => onToggleTun(!status.tun_enabled)}
-                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-                  status.tun_enabled
-                    ? "bg-accent border-accent"
-                    : "bg-border-strong border-border-strong"
-                }`}
-              >
-                <span
-                  className={`inline-block h-4 w-4 rounded-full bg-white transition-transform duration-150 ${
-                    status.tun_enabled ? "translate-x-5" : "translate-x-1"
-                  }`}
-                />
-              </button>
+                onChange={onToggleTun}
+                label="TUN 虚拟网卡"
+              />
             </div>
           </div>
         </section>

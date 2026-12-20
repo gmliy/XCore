@@ -404,7 +404,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-[100dvh] flex flex-col md:flex-row bg-surface text-ink-primary overflow-x-hidden">
+    <div className="min-h-[100dvh] flex flex-col md:flex-row bg-canvas text-ink-primary overflow-x-hidden">
       <Sidebar
         activeTab={activeTab}
         onSelect={setActiveTab}
@@ -413,34 +413,34 @@ export default function App() {
       />
 
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="md:hidden sticky top-0 z-20 flex items-center justify-between px-4 h-12 border-b border-border bg-surface safe-top">
+        <header className="md:hidden sticky top-0 z-20 flex items-center justify-between px-4 h-12 bg-white/85 backdrop-blur-xl border-b border-black/[0.06] safe-top">
           <div className="flex items-center gap-2">
             <span
-              className={`h-2.5 w-2.5 rounded-full ${
+              className={`h-2 w-2 rounded-full ${
                 status.connected ? "bg-status-connected" : "bg-status-idle"
               }`}
               aria-hidden="true"
             />
-            <span className="text-[15px] font-semibold text-ink-primary">
+            <span className="text-[15px] font-semibold tracking-tight text-ink-primary">
               XCore
             </span>
           </div>
-          <span className="text-xs font-mono text-ink-muted">
+          <span className="text-[11px] font-mono text-ink-muted uppercase">
             {status.active_core}
           </span>
         </header>
 
-        <main className="flex-1 w-full max-w-[1120px] mx-auto px-4 py-5 md:px-7 md:py-6 pb-24 md:pb-8">
+        <main className="flex-1 w-full max-w-[1120px] mx-auto px-4 py-5 md:px-8 md:py-7 pb-24 md:pb-10">
           {actionError && (
             <div
               role="alert"
-              className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-border bg-surface-subtle px-3.5 py-2.5 text-sm text-ink-primary"
+              className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-black/[0.05] bg-surface shadow-card px-3.5 py-2.5 text-sm text-ink-primary"
             >
               <div className="flex items-center gap-2 min-w-0">
                 <AlertCircle
                   size={16}
                   strokeWidth={1.5}
-                  className="shrink-0"
+                  className="shrink-0 text-ink-secondary"
                   aria-hidden="true"
                 />
                 <span className="break-words">{actionError}</span>
@@ -449,7 +449,7 @@ export default function App() {
                 type="button"
                 onClick={() => setActionError(null)}
                 aria-label="关闭错误提示"
-                className="inline-flex min-h-[44px] min-w-[44px] shrink-0 -my-2 -mr-2 items-center justify-center rounded-md text-ink-secondary hover:bg-surface-hover"
+                className="inline-flex min-h-[44px] min-w-[44px] shrink-0 -my-2 -mr-2 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-black/[0.05] hover:text-ink-primary"
               >
                 <X size={16} strokeWidth={1.5} aria-hidden="true" />
               </button>

@@ -38,11 +38,11 @@ export function Sidebar({
   activeCore,
 }: SidebarProps) {
   return (
-    <aside className="hidden md:flex md:w-[240px] md:shrink-0 flex-col border-r border-border bg-surface select-none">
-      <div className="flex items-center justify-between px-5 h-14 border-b border-border bg-surface">
+    <aside className="hidden md:flex md:w-[228px] md:shrink-0 flex-col bg-canvas border-r border-black/[0.04] select-none">
+      <div className="flex items-center justify-between px-5 h-14">
         <div className="flex items-center gap-2.5">
           <span
-            className={`h-2.5 w-2.5 rounded-full transition-colors duration-150 ${
+            className={`h-2 w-2 rounded-full transition-colors duration-150 ${
               connected ? "bg-status-connected" : "bg-status-idle"
             }`}
             aria-hidden="true"
@@ -51,12 +51,12 @@ export function Sidebar({
             XCore
           </span>
         </div>
-        <span className="text-xs font-mono text-ink-muted uppercase">
+        <span className="text-[11px] font-mono text-ink-muted uppercase">
           {activeCore}
         </span>
       </div>
 
-      <nav className="flex-1 px-3 py-3 space-y-1" aria-label="主导航">
+      <nav className="flex-1 px-3 py-2 space-y-0.5" aria-label="主导航">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
@@ -65,16 +65,16 @@ export function Sidebar({
               key={item.id}
               type="button"
               onClick={() => onSelect(item.id)}
-              className={`w-full flex items-center gap-3 px-3 min-h-[40px] rounded-lg text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+              className={`w-full flex items-center gap-2.5 px-3 min-h-[40px] rounded-xl text-[13px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black/20 ${
                 isActive
-                  ? "bg-surface-subtle text-ink-primary font-semibold border border-border"
-                  : "text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary font-medium border border-transparent"
+                  ? "bg-white text-ink-primary font-medium shadow-pill"
+                  : "text-ink-secondary font-normal hover:bg-black/[0.04] hover:text-ink-primary"
               }`}
               aria-current={isActive ? "page" : undefined}
             >
               <Icon
-                size={18}
-                strokeWidth={1.5}
+                size={17}
+                strokeWidth={isActive ? 1.8 : 1.5}
                 className="shrink-0"
                 aria-hidden="true"
               />
@@ -84,7 +84,7 @@ export function Sidebar({
         })}
       </nav>
 
-      <div className="px-5 py-3 border-t border-border text-xs text-ink-muted flex items-center justify-between">
+      <div className="px-5 py-3.5 text-[11px] text-ink-muted flex items-center justify-between">
         <span>本地环回绑定</span>
         <span className="font-mono tabular-nums">127.0.0.1</span>
       </div>
