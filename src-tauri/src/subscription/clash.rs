@@ -124,6 +124,7 @@ pub fn parse_clash_yaml(yaml_str: &str, subscription_id: Option<&str>) -> AppRes
             subscription_id: subscription_id.map(str::to_string),
             source_format: SourceFormat::Clash,
             latency_ms: None,
+            country_code: None,
         });
     }
     Ok(nodes)

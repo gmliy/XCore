@@ -35,6 +35,8 @@ pub(crate) struct DiskNode {
     subscription_id: Option<String>,
     source_format: crate::models::SourceFormat,
     latency_ms: Option<u32>,
+    #[serde(default)]
+    country_code: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -75,6 +77,7 @@ impl From<&ProxyNode> for DiskNode {
             subscription_id: n.subscription_id.clone(),
             source_format: n.source_format.clone(),
             latency_ms: n.latency_ms,
+            country_code: n.country_code.clone(),
         }
     }
 }
@@ -110,6 +113,7 @@ impl From<DiskNode> for ProxyNode {
             subscription_id: n.subscription_id,
             source_format: n.source_format,
             latency_ms: n.latency_ms,
+            country_code: n.country_code,
         }
     }
 }

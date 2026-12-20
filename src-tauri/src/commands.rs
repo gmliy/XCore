@@ -9,6 +9,7 @@ use crate::core::privilege::{check_privilege_status, install_tun_service};
 use crate::core::CoreLogLine;
 use crate::core::{resolve_core, CoreManager};
 use crate::error::{AppError, AppResult};
+use crate::geo;
 use crate::mobile_bridge;
 use crate::models::{
     AppSettings, BackupExport, BackupSummary, CoreBinaryStatus, CoreSelectionMode, CoreType,
@@ -475,7 +476,18 @@ pub async fn update_settings(
 
 #[tauri::command]
 pub async fn list_nodes(state: State<'_, AppState>) -> AppResult<Vec<ProxyNode>> {
-    Ok(state.persisted.lock().await.nodes.clone())
+    let nodes = state.persisted.lock().await.nodes.clone();
+    // Nodes persisted before country detection existed still get an instant
+    // name-based code for display (not written back here).
+    Ok(nodes
+        .into_iter()
+        .map(|mut n| {
+            if n.country_code.is_none() {
+                n.country_code = geo::detect_country(&n.name, &n.server);
+            }
+            n
+        })
+        .collect())
 }
 
 #[tauri::command]
@@ -507,8 +519,49 @@ async fn tcp_ping(server: &str, port: u16) -> Option<u32> {
     }
 }
 
+/// Spawn a best-effort background task that resolves missing country codes
+/// for bare-IP nodes via IP geolocation. Never blocks the caller; each result
+/// is persisted as it arrives. Nothing sensitive (IPs, URLs, credentials) is
+/// ever logged by this path.
+fn spawn_country_backfill(app: &AppHandle, node_ids: Vec<String>) {
+    if node_ids.is_empty() {
+        return;
+    }
+    tokio::spawn(run_country_backfill(app.clone(), node_ids));
+}
+
+async fn run_country_backfill(app: AppHandle, node_ids: Vec<String>) {
+    for node_id in node_ids {
+        // Bind the guard-bound result to a local so the MutexGuard is dropped
+        // before `state` goes out of scope (E0597 otherwise).
+        let server = {
+            let state = app.state::<AppState>();
+            let persisted = state.persisted.lock().await;
+            match persisted.nodes.iter().find(|n| n.id == node_id) {
+                Some(n) if n.country_code.is_none() && geo::is_bare_ip(&n.server) => {
+                    Some(n.server.clone())
+                }
+                _ => None,
+            }
+        };
+        let Some(server) = server else { continue };
+        let Some(code) = geo::lookup_country_by_ip(&server).await else {
+            continue;
+        };
+        let state = app.state::<AppState>();
+        let mut persisted = state.persisted.lock().await;
+        if let Some(n) = persisted.nodes.iter_mut().find(|n| n.id == node_id) {
+            if n.country_code.is_none() {
+                n.country_code = Some(code);
+                let _ = state.store.save(&persisted);
+            }
+        }
+    }
+}
+
 #[tauri::command]
 pub async fn test_node_latency(
+    app: AppHandle,
     state: State<'_, AppState>,
     node_id: String,
 ) -> AppResult<LatencyResult> {
@@ -522,12 +575,21 @@ pub async fn test_node_latency(
         (node.server.clone(), node.port)
     };
     let ms = tcp_ping(&server, port).await;
-    {
+    let needs_geo = {
         let mut p = state.persisted.lock().await;
+        let mut needs_geo = false;
         if let Some(n) = p.nodes.iter_mut().find(|n| n.id == node_id) {
             n.latency_ms = ms;
+            if n.country_code.is_none() {
+                n.country_code = geo::detect_country(&n.name, &n.server);
+            }
+            needs_geo = n.country_code.is_none() && geo::is_bare_ip(&n.server);
         }
         let _ = state.store.save(&p);
+        needs_geo
+    };
+    if needs_geo {
+        spawn_country_backfill(&app, vec![node_id.clone()]);
     }
     Ok(LatencyResult {
         node_id,
@@ -536,7 +598,10 @@ pub async fn test_node_latency(
 }
 
 #[tauri::command]
-pub async fn test_all_latencies(state: State<'_, AppState>) -> AppResult<Vec<LatencyResult>> {
+pub async fn test_all_latencies(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> AppResult<Vec<LatencyResult>> {
     let targets: Vec<(String, String, u16)> = {
         let p = state.persisted.lock().await;
         p.nodes
@@ -563,15 +628,26 @@ pub async fn test_all_latencies(state: State<'_, AppState>) -> AppResult<Vec<Lat
         }
     }
 
-    {
+    let pending_geo = {
         let mut p = state.persisted.lock().await;
         for r in &results {
             if let Some(n) = p.nodes.iter_mut().find(|n| n.id == r.node_id) {
                 n.latency_ms = r.latency_ms;
+                if n.country_code.is_none() {
+                    n.country_code = geo::detect_country(&n.name, &n.server);
+                }
             }
         }
+        let pending: Vec<String> = p
+            .nodes
+            .iter()
+            .filter(|n| n.country_code.is_none() && geo::is_bare_ip(&n.server))
+            .map(|n| n.id.clone())
+            .collect();
         let _ = state.store.save(&p);
-    }
+        pending
+    };
+    spawn_country_backfill(&app, pending_geo);
     Ok(results)
 }
 
@@ -706,7 +782,8 @@ pub async fn add_subscription(
 ) -> AppResult<SubscriptionView> {
     let raw = fetch_subscription_text(&url).await?;
     let sub_id = Uuid::new_v4().to_string();
-    let parsed = parse_subscription_content(&raw, Some(&sub_id))?;
+    let mut parsed = parse_subscription_content(&raw, Some(&sub_id))?;
+    geo::apply_name_detection(&mut parsed.nodes);
     let node_count = parsed.nodes.len();
     let updated_at = Local::now().format("%Y-%m-%d %H:%M").to_string();
     let now_epoch = Utc::now().timestamp();
@@ -722,7 +799,7 @@ pub async fn add_subscription(
         auto_update_hours,
     };
 
-    {
+    let pending_geo = {
         let mut p = state.persisted.lock().await;
         p.subscriptions.push(stored);
         if p.settings.selected_node_id.is_none() {
@@ -731,8 +808,20 @@ pub async fn add_subscription(
             }
         }
         p.nodes.extend(parsed.nodes);
+        let pending: Vec<String> = p
+            .nodes
+            .iter()
+            .filter(|n| {
+                n.subscription_id.as_deref() == Some(sub_id.as_str())
+                    && n.country_code.is_none()
+                    && geo::is_bare_ip(&n.server)
+            })
+            .map(|n| n.id.clone())
+            .collect();
         state.store.save(&p)?;
-    }
+        pending
+    };
+    spawn_country_backfill(&app, pending_geo);
 
     state
         .push_log(
@@ -762,7 +851,8 @@ pub async fn import_raw_config(
     content: String,
 ) -> AppResult<SubscriptionView> {
     let sub_id = Uuid::new_v4().to_string();
-    let parsed = parse_subscription_content(&content, Some(&sub_id))?;
+    let mut parsed = parse_subscription_content(&content, Some(&sub_id))?;
+    geo::apply_name_detection(&mut parsed.nodes);
     let node_count = parsed.nodes.len();
     let updated_at = Local::now().format("%Y-%m-%d %H:%M").to_string();
 
@@ -777,7 +867,7 @@ pub async fn import_raw_config(
         auto_update_hours: 0,
     };
 
-    {
+    let pending_geo = {
         let mut p = state.persisted.lock().await;
         p.subscriptions.push(stored);
         if p.settings.selected_node_id.is_none() {
@@ -786,8 +876,20 @@ pub async fn import_raw_config(
             }
         }
         p.nodes.extend(parsed.nodes);
+        let pending: Vec<String> = p
+            .nodes
+            .iter()
+            .filter(|n| {
+                n.subscription_id.as_deref() == Some(sub_id.as_str())
+                    && n.country_code.is_none()
+                    && geo::is_bare_ip(&n.server)
+            })
+            .map(|n| n.id.clone())
+            .collect();
         state.store.save(&p)?;
-    }
+        pending
+    };
+    spawn_country_backfill(&app, pending_geo);
 
     state
         .push_log(
@@ -829,12 +931,13 @@ pub async fn refresh_subscription(
     };
 
     let raw = fetch_subscription_text(&url).await?;
-    let parsed = parse_subscription_content(&raw, Some(&subscription_id))?;
+    let mut parsed = parse_subscription_content(&raw, Some(&subscription_id))?;
+    geo::apply_name_detection(&mut parsed.nodes);
     let node_count = parsed.nodes.len();
     let updated_at = Local::now().format("%Y-%m-%d %H:%M").to_string();
     let now_epoch = Utc::now().timestamp();
 
-    {
+    let pending_geo = {
         let mut p = state.persisted.lock().await;
         p.nodes
             .retain(|n| n.subscription_id.as_deref() != Some(subscription_id.as_str()));
@@ -845,8 +948,20 @@ pub async fn refresh_subscription(
             sub.updated_at = Some(updated_at.clone());
             sub.last_updated_epoch = Some(now_epoch);
         }
+        let pending: Vec<String> = p
+            .nodes
+            .iter()
+            .filter(|n| {
+                n.subscription_id.as_deref() == Some(subscription_id.as_str())
+                    && n.country_code.is_none()
+                    && geo::is_bare_ip(&n.server)
+            })
+            .map(|n| n.id.clone())
+            .collect();
         state.store.save(&p)?;
-    }
+        pending
+    };
+    spawn_country_backfill(&app, pending_geo);
 
     state
         .push_log(

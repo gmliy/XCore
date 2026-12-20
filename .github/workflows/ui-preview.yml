@@ -100,6 +100,7 @@ jobs:
                 subscription_id: "sub-main",
                 source_format: "uri",
                 latency_ms: 48,
+                country_code: "HK",
               },
               {
                 id: "node-jp-02",
@@ -112,6 +113,7 @@ jobs:
                 subscription_id: "sub-main",
                 source_format: "uri",
                 latency_ms: 72,
+                country_code: "JP",
               },
               {
                 id: "node-sg-03",
@@ -124,6 +126,7 @@ jobs:
                 subscription_id: "sub-main",
                 source_format: "uri",
                 latency_ms: 96,
+                country_code: "SG",
               },
               {
                 id: "node-tw-05",
@@ -136,6 +139,7 @@ jobs:
                 subscription_id: "sub-backup",
                 source_format: "clash",
                 latency_ms: 39,
+                country_code: "TW",
               },
               {
                 id: "node-us-04",
@@ -148,6 +152,7 @@ jobs:
                 subscription_id: "sub-backup",
                 source_format: "clash",
                 latency_ms: 168,
+                country_code: "US",
               },
               {
                 id: "node-de-06",
@@ -160,6 +165,7 @@ jobs:
                 subscription_id: "sub-raw",
                 source_format: "uri",
                 latency_ms: 245,
+                country_code: "DE",
               },
             ];
             const subscriptions = [
@@ -347,40 +353,42 @@ jobs:
             await addTauriMock(desktopPage, false);
             await waitForPreviewReady(desktopPage);
 
+            await desktopPage.getByRole("heading", { name: "已连接" }).waitFor();
+            await desktopPage.getByText("VLESS", { exact: true }).waitFor();
             await desktopPage.screenshot({
               path: `${OUTPUT_DIR}/desktop-dashboard.png`,
             });
             console.log("Saved desktop-dashboard.png (1200x780)");
 
             await desktopPage
-              .locator('nav[aria-label="主导航"] button', { hasText: "节点列表" })
+              .locator('nav[aria-label="主导航"] button', { hasText: "节点" })
               .click();
             await desktopPage.getByRole("heading", { name: "节点列表" }).waitFor();
             await desktopPage.getByText("预览示例 · 香港 IPLC 01").waitFor();
+            await desktopPage.getByText("HYSTERIA2", { exact: true }).waitFor();
             await desktopPage.screenshot({
               path: `${OUTPUT_DIR}/desktop-nodes.png`,
             });
             console.log("Saved desktop-nodes.png (1200x780)");
 
             await desktopPage
-              .locator('nav[aria-label="主导航"] button', { hasText: "内核引擎" })
+              .locator('nav[aria-label="主导航"] button', { hasText: "设置" })
               .click();
-            await desktopPage.getByText("桌面端多内核管理").waitFor();
+            await desktopPage.getByRole("heading", { name: "设置" }).waitFor();
             await desktopPage.screenshot({
-              path: `${OUTPUT_DIR}/desktop-cores.png`,
+              path: `${OUTPUT_DIR}/desktop-settings.png`,
             });
-            console.log("Saved desktop-cores.png (1200x780)");
+            console.log("Saved desktop-settings.png (1200x780)");
 
             await desktopPage
-              .locator('nav[aria-label="主导航"] button', { hasText: "分流与 DNS" })
+              .getByRole("button", { name: "高级设置" })
               .click();
-            await desktopPage
-              .getByRole("heading", { name: "分流与 DNS 防泄漏" })
-              .waitFor();
+            await desktopPage.getByRole("heading", { name: "运行日志" }).waitFor();
+            await desktopPage.getByText("桌面端多内核管理").waitFor();
             await desktopPage.screenshot({
-              path: `${OUTPUT_DIR}/desktop-routing.png`,
+              path: `${OUTPUT_DIR}/desktop-settings-advanced.png`,
             });
-            console.log("Saved desktop-routing.png (1200x780)");
+            console.log("Saved desktop-settings-advanced.png (1200x780)");
 
             await desktopContext.close();
 
@@ -429,16 +437,14 @@ jobs:
 
             await mobilePage
               .locator('nav[aria-label="底部导航"] button')
-              .filter({ hasText: /^分流$/ })
+              .filter({ hasText: /^设置$/ })
               .click();
-            await mobilePage
-              .getByRole("heading", { name: "分流与 DNS 防泄漏" })
-              .waitFor();
-            await checkMobileOverflow(mobilePage, "分流与 DNS 页");
+            await mobilePage.getByRole("heading", { name: "设置" }).waitFor();
+            await checkMobileOverflow(mobilePage, "设置页");
             await mobilePage.screenshot({
-              path: `${OUTPUT_DIR}/mobile-routing.png`,
+              path: `${OUTPUT_DIR}/mobile-settings.png`,
             });
-            console.log("Saved mobile-routing.png (375x812)");
+            console.log("Saved mobile-settings.png (375x812)");
 
             await mobileContext.close();
           } finally {
@@ -451,7 +457,7 @@ jobs:
         run: |
           if [ -f /tmp/vite.pid ]; then
             VITE_PID=$(cat /tmp/vite.pid)
-            kill -- "-${VITE_PID}" 2>/dev/null || kill "${VITE_PID}" 2>/dev/null || true
+            kill -- "-${VITE_PID}" 2>/dev/null || kill "${VITE_PID}" || true
           fi
           pkill -f "vite.*--port 1420" 2>/dev/null || true
 

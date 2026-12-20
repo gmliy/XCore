@@ -14,6 +14,8 @@ export interface ProxyNode {
   subscription_id: string | null;
   source_format: "singbox" | "clash" | "uri";
   latency_ms: number | null;
+  /** ISO 3166-1 alpha-2 country code, resolved by name keywords or IP geolocation. */
+  country_code?: string | null;
 }
 
 export interface SubscriptionItem {

@@ -84,6 +84,11 @@ pub struct ProxyNode {
     pub subscription_id: Option<String>,
     pub source_format: SourceFormat,
     pub latency_ms: Option<u32>,
+    /// ISO 3166-1 alpha-2 country code (e.g. "HK", "JP") resolved from the
+    /// node name keywords or, as a fallback, an async IP-geolocation lookup.
+    /// Optional so older persisted states keep deserializing.
+    #[serde(default)]
+    pub country_code: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

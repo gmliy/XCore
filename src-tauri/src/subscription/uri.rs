@@ -132,6 +132,7 @@ fn parse_vless(line: &str, sub_id: Option<&str>) -> Option<ProxyNode> {
         subscription_id: sub_id.map(str::to_string),
         source_format: SourceFormat::Uri,
         latency_ms: None,
+        country_code: None,
     })
 }
 
@@ -176,6 +177,7 @@ fn parse_hysteria2(line: &str, sub_id: Option<&str>) -> Option<ProxyNode> {
         subscription_id: sub_id.map(str::to_string),
         source_format: SourceFormat::Uri,
         latency_ms: None,
+        country_code: None,
     })
 }
 
@@ -218,6 +220,7 @@ fn parse_anytls(line: &str, sub_id: Option<&str>) -> Option<ProxyNode> {
         subscription_id: sub_id.map(str::to_string),
         source_format: SourceFormat::Uri,
         latency_ms: None,
+        country_code: None,
     })
 }
 
@@ -261,6 +264,7 @@ fn parse_tuic(line: &str, sub_id: Option<&str>) -> Option<ProxyNode> {
         subscription_id: sub_id.map(str::to_string),
         source_format: SourceFormat::Uri,
         latency_ms: None,
+        country_code: None,
     })
 }
 
@@ -303,6 +307,7 @@ fn parse_trojan(line: &str, sub_id: Option<&str>) -> Option<ProxyNode> {
         subscription_id: sub_id.map(str::to_string),
         source_format: SourceFormat::Uri,
         latency_ms: None,
+        country_code: None,
     })
 }
 
@@ -366,6 +371,7 @@ fn parse_shadowsocks(line: &str, sub_id: Option<&str>) -> Option<ProxyNode> {
         subscription_id: sub_id.map(str::to_string),
         source_format: SourceFormat::Uri,
         latency_ms: None,
+        country_code: None,
     })
 }
 
@@ -439,6 +445,7 @@ fn parse_vmess(line: &str, sub_id: Option<&str>) -> Option<ProxyNode> {
         subscription_id: sub_id.map(str::to_string),
         source_format: SourceFormat::Uri,
         latency_ms: None,
+        country_code: None,
     })
 }
 
@@ -479,5 +486,6 @@ fn parse_snell(line: &str, sub_id: Option<&str>) -> Option<ProxyNode> {
         subscription_id: sub_id.map(str::to_string),
         source_format: SourceFormat::Uri,
         latency_ms: None,
+        country_code: None,
     })
 }

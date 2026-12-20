@@ -1,10 +1,4 @@
-import {
-  Activity,
-  Globe,
-  Link2,
-  ScrollText,
-  SlidersHorizontal,
-} from "lucide-react";
+import { Activity, Globe, Link2, Settings } from "lucide-react";
 import type { NavTab } from "./Sidebar";
 
 interface BottomNavProps {
@@ -16,8 +10,7 @@ const MOBILE_ITEMS: { id: NavTab; label: string; icon: typeof Activity }[] = [
   { id: "dashboard", label: "连接", icon: Activity },
   { id: "nodes", label: "节点", icon: Globe },
   { id: "subscriptions", label: "订阅", icon: Link2 },
-  { id: "routing", label: "分流", icon: SlidersHorizontal },
-  { id: "logs", label: "日志", icon: ScrollText },
+  { id: "settings", label: "设置", icon: Settings },
 ];
 
 export function BottomNav({ activeTab, onSelect }: BottomNavProps) {
@@ -26,7 +19,7 @@ export function BottomNav({ activeTab, onSelect }: BottomNavProps) {
       className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/85 backdrop-blur-xl border-t border-black/[0.06] safe-bottom"
       aria-label="底部导航"
     >
-      <div className="grid grid-cols-5">
+      <div className="grid grid-cols-4">
         {MOBILE_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;

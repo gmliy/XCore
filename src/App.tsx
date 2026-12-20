@@ -3,10 +3,8 @@ import { AlertCircle, X } from "lucide-react";
 import { xcoreApi } from "./api/tauri";
 import { BottomNav } from "./components/BottomNav";
 import { ConnectionPanel } from "./components/ConnectionPanel";
-import { CoreManagerView } from "./components/CoreManagerView";
-import { LogsView } from "./components/LogsView";
 import { NodeList } from "./components/NodeList";
-import { RoutingView } from "./components/RoutingView";
+import { SettingsView } from "./components/SettingsView";
 import { Sidebar, type NavTab } from "./components/Sidebar";
 import { SubscriptionView } from "./components/SubscriptionView";
 import { usePlatform } from "./hooks/usePlatform";
@@ -409,24 +407,18 @@ export default function App() {
         activeTab={activeTab}
         onSelect={setActiveTab}
         connected={status.connected}
-        activeCore={status.active_core}
       />
 
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="md:hidden sticky top-0 z-20 flex items-center justify-between px-4 h-12 bg-white/85 backdrop-blur-xl border-b border-black/[0.06] safe-top">
-          <div className="flex items-center gap-2">
-            <span
-              className={`h-2 w-2 rounded-full ${
-                status.connected ? "bg-status-connected" : "bg-status-idle"
-              }`}
-              aria-hidden="true"
-            />
-            <span className="text-[15px] font-semibold tracking-tight text-ink-primary">
-              XCore
-            </span>
-          </div>
-          <span className="text-[11px] font-mono text-ink-muted uppercase">
-            {status.active_core}
+        <header className="md:hidden sticky top-0 z-20 flex items-center gap-2 px-4 h-12 bg-white/85 backdrop-blur-xl border-b border-black/[0.06] safe-top">
+          <span
+            className={`h-2 w-2 rounded-full ${
+              status.connected ? "bg-status-connected" : "bg-status-idle"
+            }`}
+            aria-hidden="true"
+          />
+          <span className="text-[15px] font-semibold tracking-tight text-ink-primary">
+            XCore
           </span>
         </header>
 
@@ -459,13 +451,12 @@ export default function App() {
           {activeTab === "dashboard" && (
             <ConnectionPanel
               status={status}
-              settings={settings}
+              nodes={nodes}
               isMobile={isMobile}
               busy={busy}
               traffic={traffic}
               onToggleConnect={handleToggleConnect}
               onModeChange={handleModeChange}
-              onCoreChange={handleCoreChange}
               onToggleSystemProxy={handleToggleSystemProxy}
               onToggleTun={handleToggleTun}
               onNavigateNodes={() => setActiveTab("nodes")}
@@ -494,30 +485,25 @@ export default function App() {
             />
           )}
 
-          {activeTab === "routing" && (
-            <RoutingView
+          {activeTab === "settings" && (
+            <SettingsView
               settings={settings}
               busy={busy}
               platform={status.platform}
-              onSaveSettings={handleSaveSettings}
-              onDownloadRulesets={handleDownloadRulesets}
-              onBackupImported={hydrate}
-            />
-          )}
-
-          {activeTab === "cores" && !isMobile && (
-            <CoreManagerView
+              isMobile={isMobile}
+              logs={logs}
               cores={cores}
               privilege={privilege}
               busyCore={busyCore}
               busyPrivilege={busyPrivilege}
+              onCoreChange={handleCoreChange}
+              onSaveSettings={handleSaveSettings}
+              onDownloadRulesets={handleDownloadRulesets}
+              onBackupImported={hydrate}
+              onClearLogs={handleClearLogs}
               onDownloadCore={handleDownloadCore}
               onInstallPrivilege={handleInstallPrivilege}
             />
-          )}
-
-          {activeTab === "logs" && (
-            <LogsView logs={logs} onClear={handleClearLogs} />
           )}
         </main>
       </div>

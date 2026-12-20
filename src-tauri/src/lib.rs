@@ -2,6 +2,7 @@ pub mod commands;
 pub mod config_gen;
 pub mod core;
 pub mod error;
+pub mod geo;
 pub mod mobile_bridge;
 pub mod models;
 pub mod security;

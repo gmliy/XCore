@@ -135,6 +135,7 @@ pub fn parse_singbox_json(json_str: &str, subscription_id: Option<&str>) -> AppR
             subscription_id: subscription_id.map(str::to_string),
             source_format: SourceFormat::Singbox,
             latency_ms: None,
+            country_code: None,
         });
     }
     Ok(nodes)
