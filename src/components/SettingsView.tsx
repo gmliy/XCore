@@ -34,7 +34,7 @@ interface SettingsViewProps {
   onBackupImported: () => Promise<void>;
   onClearLogs: () => void;
   onDownloadCore: (core: CoreType) => Promise<void>;
-  onInstallPrivilege: () => void;
+  onInstallPrivilege: () => Promise<void>;
 }
 
 const RELEASES_URL = "https://github.com/gmliy/XCore/releases";
