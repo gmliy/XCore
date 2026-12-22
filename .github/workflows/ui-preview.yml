@@ -310,7 +310,7 @@ jobs:
                     };
                     return id;
                   },
-                  invoke: async (cmd) => {
+                  invoke: async (cmd, args) => {
                     switch (cmd) {
                       case "plugin:os|platform":
                         return mobile ? "ios" : "macos";
@@ -322,6 +322,12 @@ jobs:
                         return { ...data.runtime };
                       case "get_settings":
                         return { ...data.settings };
+                      case "update_settings": {
+                        // 预览示例：设置即时保存（FakeIP / IPv6 双栈开关拨动后立即落盘）
+                        const patch = args && args.settings ? args.settings : {};
+                        data.settings = { ...data.settings, ...patch };
+                        return { ...data.settings };
+                      }
                       case "list_nodes":
                         return data.nodes.map((n) => ({ ...n }));
                       case "list_subscriptions":
@@ -493,22 +499,69 @@ jobs:
               .click();
             await mobilePage.getByRole("heading", { name: "订阅管理" }).waitFor();
             await mobilePage.getByText("预览示例 · 主力机场订阅").waitFor();
+            // 新布局：标题栏右侧 3 个紧凑不折行操作按钮（纯黑「+ 添加」/ 浅灰「扫码」/ 浅灰「文本」）
+            await mobilePage.getByRole("button", { name: "添加", exact: true }).waitFor();
+            await mobilePage.getByRole("button", { name: "扫码", exact: true }).waitFor();
+            await mobilePage.getByRole("button", { name: "文本", exact: true }).waitFor();
+            // 已有订阅时新增订阅表单默认折叠（订阅链接输入框不可见），列表置顶为主内容区；
+            // 用 hidden 状态等待，兼容折叠动画窗口期
+            await mobilePage
+              .locator("#sub-url")
+              .waitFor({ state: "hidden", timeout: 5000 });
             await checkMobileOverflow(mobilePage, "订阅管理页");
             await mobilePage.screenshot({
               path: `${OUTPUT_DIR}/mobile-subscriptions.png`,
             });
             console.log("Saved mobile-subscriptions.png (375x812)");
 
+            // 点击「添加」平滑展开表单，再点「文本」切换为文本导入模式
+            await mobilePage.getByRole("button", { name: "添加", exact: true }).click();
+            await mobilePage.locator("#sub-name").waitFor({ state: "visible" });
+            await mobilePage.locator("#sub-url").waitFor({ state: "visible" });
+            await mobilePage.getByRole("button", { name: "文本", exact: true }).click();
+            await mobilePage.locator("#sub-raw").waitFor({ state: "visible" });
+            console.log("Subscription form expand / import-mode switch verified");
+
             await mobilePage
               .locator('nav[aria-label="底部导航"] button')
               .filter({ hasText: /^设置$/ })
               .click();
             await mobilePage.getByRole("heading", { name: "设置" }).waitFor();
+
+            // FakeIP 开关：拨动后立即调用保存（无需点击底部「保存」按钮），并出现保存提示
+            const fakeipSwitch = mobilePage.getByRole("switch", { name: "FakeIP" });
+            const fakeipBefore = await fakeipSwitch.getAttribute("aria-checked");
+            await fakeipSwitch.click();
+            await mobilePage.getByText("设置已保存，下次连接时生效。").waitFor();
+            await mobilePage.waitForFunction(
+              (prev) => {
+                const el = document.querySelector(
+                  'button[role="switch"][aria-label="FakeIP"]'
+                );
+                return el !== null && el.getAttribute("aria-checked") !== prev;
+              },
+              fakeipBefore,
+              { timeout: 10000 }
+            );
+            console.log("FakeIP toggle instant-save verified");
+
+            // 「本地端口」已移入「高级设置」（默认折叠），主设置页不应可见
+            if (await mobilePage.locator("#mixed-port").isVisible()) {
+              throw new Error(
+                "Local port should be hidden inside the collapsed advanced settings"
+              );
+            }
             await checkMobileOverflow(mobilePage, "设置页");
             await mobilePage.screenshot({
               path: `${OUTPUT_DIR}/mobile-settings.png`,
             });
             console.log("Saved mobile-settings.png (375x812)");
+
+            // 展开「高级设置」：本地端口字段可见且仍无横向溢出
+            await mobilePage.getByRole("button", { name: "高级设置" }).click();
+            await mobilePage.locator("#mixed-port").waitFor({ state: "visible" });
+            await checkMobileOverflow(mobilePage, "设置页-高级设置展开");
+            console.log("Advanced settings expanded, local port field verified");
 
             await mobileContext.close();
           } finally {

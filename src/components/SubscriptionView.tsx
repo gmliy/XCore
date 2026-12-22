@@ -1,10 +1,18 @@
-import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
 import jsQR from "jsqr";
 import { FileCode2, Plus, QrCode, RefreshCw, Trash2 } from "lucide-react";
 import type { SubscriptionItem } from "../types";
 
 interface SubscriptionViewProps {
   subscriptions: SubscriptionItem[];
+  /** 首次订阅数据是否加载完毕（避免加载期把「空列表」误判为需要自动展开表单）。 */
+  hydrated: boolean;
   busy: boolean;
   onAddSubscription: (
     name: string,
@@ -19,11 +27,21 @@ interface SubscriptionViewProps {
 const inputClass =
   "w-full h-10 md:h-8 px-3.5 rounded-xl bg-canvas text-sm text-ink-primary placeholder:text-ink-muted transition focus:outline-none focus:bg-white focus:ring-2 focus:ring-black/15";
 
-const secondaryButtonClass =
-  "inline-flex h-9 md:h-8 items-center gap-1.5 whitespace-nowrap rounded-full bg-black/[0.05] px-3.5 text-[13px] font-medium text-ink-primary transition duration-150 hover:bg-black/[0.08] active:scale-[0.98] disabled:opacity-40 disabled:active:scale-100";
+/** 顶部次要操作胶囊：浅灰底、紧凑不折行。 */
+const ghostButtonClass =
+  "inline-flex h-9 md:h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-black/[0.05] px-3 text-[13px] font-medium text-ink-primary transition duration-150 hover:bg-black/[0.08] active:scale-[0.98] disabled:opacity-40 disabled:active:scale-100";
+
+/** 表单内「链接导入 / 文本导入」分段控件按钮。 */
+const segButtonClass = (active: boolean) =>
+  `h-8 whitespace-nowrap rounded-lg px-2 text-[13px] transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black/20 ${
+    active
+      ? "bg-white text-ink-primary font-medium shadow-seg"
+      : "text-ink-secondary font-normal hover:text-ink-primary"
+  }`;
 
 export function SubscriptionView({
   subscriptions,
+  hydrated,
   busy,
   onAddSubscription,
   onImportRaw,
@@ -38,7 +56,37 @@ export function SubscriptionView({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [qrBusy, setQrBusy] = useState(false);
+  /** 新增订阅表单是否展开：默认折叠，数据就绪且订阅列表为空时自动展开。 */
+  const [formOpen, setFormOpen] = useState(false);
+  /** 用户是否手动展开过表单（避免数据加载完成后误收起用户打开的表单）。 */
+  const formTouchedRef = useRef(false);
+  const formWrapRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    // 数据未就绪时保持默认折叠，避免加载期闪烁
+    if (!hydrated) return;
+    if (subscriptions.length === 0) {
+      // 订阅列表为空：自动展开表单引导添加
+      setFormOpen(true);
+    } else if (!formTouchedRef.current) {
+      // 已有订阅且用户未手动展开：表单保持默认折叠
+      setFormOpen(false);
+    }
+  }, [hydrated, subscriptions.length]);
+
+  /** 打开新增表单（link=链接导入 / raw=文本导入），展开后平滑滚入视口。 */
+  function openForm(mode: "link" | "raw") {
+    setRawMode(mode === "raw");
+    setFormOpen(true);
+    formTouchedRef.current = true;
+    window.setTimeout(() => {
+      formWrapRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+      });
+    }, 320);
+  }
 
   /** Decode a QR code from an image file (gallery photo or camera capture). */
   async function decodeQrFile(file: File): Promise<string | null> {
@@ -136,13 +184,16 @@ export function SubscriptionView({
         setUrl("");
       }
       setName("");
+      // 提交成功后自动收起表单
+      setFormOpen(false);
+      formTouchedRef.current = false;
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
   }
 
   return (
-    <div className="space-y-4">
+    <div>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-[17px] font-semibold tracking-tight text-ink-primary">
@@ -153,25 +204,32 @@ export function SubscriptionView({
           </p>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
+        {/* 三个紧凑不折行操作按钮：纯黑「+ 添加」为主操作，浅灰「扫码 / 文本」为次操作 */}
+        <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
-            onClick={() => setRawMode((v) => !v)}
-            aria-label={rawMode ? "切换链接导入" : "导入文本配置"}
-            className={secondaryButtonClass}
+            onClick={() => openForm("link")}
+            className="inline-flex h-9 md:h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-accent px-3 text-[13px] font-medium text-white transition duration-150 hover:bg-accent-hover active:scale-[0.98]"
           >
-            <FileCode2 size={15} strokeWidth={1.6} aria-hidden="true" />
-            <span>{rawMode ? "链接导入" : "文本导入"}</span>
+            <Plus size={14} strokeWidth={1.8} aria-hidden="true" />
+            <span>添加</span>
           </button>
           <button
             type="button"
             disabled={busy || qrBusy}
             onClick={() => fileInputRef.current?.click()}
-            aria-label="扫码或图片导入"
-            className={secondaryButtonClass}
+            className={ghostButtonClass}
           >
-            <QrCode size={15} strokeWidth={1.6} aria-hidden="true" />
-            <span>{qrBusy ? "识别中…" : "扫码导入"}</span>
+            <QrCode size={14} strokeWidth={1.6} aria-hidden="true" />
+            <span>{qrBusy ? "识别中…" : "扫码"}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => openForm("raw")}
+            className={ghostButtonClass}
+          >
+            <FileCode2 size={14} strokeWidth={1.6} aria-hidden="true" />
+            <span>文本</span>
           </button>
           <input
             ref={fileInputRef}
@@ -187,110 +245,14 @@ export function SubscriptionView({
       {notice && (
         <div
           role="status"
-          className="rounded-xl bg-white/70 border border-black/[0.05] px-3.5 py-2.5 text-sm text-ink-primary"
+          className="mt-4 rounded-xl bg-white/70 border border-black/[0.05] px-3.5 py-2.5 text-sm text-ink-primary"
         >
           {notice}
         </div>
       )}
 
-      <form
-        onSubmit={handleSubmit}
-        className="rounded-2xl border border-black/[0.05] bg-surface shadow-card p-4 sm:p-5 space-y-3"
-      >
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="sm:col-span-2 min-w-0">
-            <label
-              htmlFor="sub-name"
-              className="block text-xs font-medium text-ink-secondary mb-1.5"
-            >
-              名称
-            </label>
-            <input
-              id="sub-name"
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="例如：主用机场"
-              className={inputClass}
-            />
-          </div>
-
-          {!rawMode && (
-            <div className="min-w-0">
-              <label
-                htmlFor="sub-interval"
-                className="block text-xs font-medium text-ink-secondary mb-1.5"
-              >
-                自动更新（小时）
-              </label>
-              <input
-                id="sub-interval"
-                type="number"
-                min={0}
-                max={720}
-                value={autoHours}
-                onChange={(e) => setAutoHours(Number(e.target.value) || 0)}
-                className={`${inputClass} font-mono tabular-nums`}
-              />
-            </div>
-          )}
-        </div>
-
-        {rawMode ? (
-          <div>
-            <label
-              htmlFor="sub-raw"
-              className="block text-xs font-medium text-ink-secondary mb-1.5"
-            >
-              配置内容
-            </label>
-            <textarea
-              id="sub-raw"
-              rows={5}
-              value={rawContent}
-              onChange={(e) => setRawContent(e.target.value)}
-              placeholder="粘贴节点链接或完整配置文本"
-              className="w-full p-3.5 rounded-xl bg-canvas text-ink-primary font-mono text-xs placeholder:text-ink-muted transition focus:outline-none focus:bg-white focus:ring-2 focus:ring-black/15"
-            />
-          </div>
-        ) : (
-          <div>
-            <label
-              htmlFor="sub-url"
-              className="block text-xs font-medium text-ink-secondary mb-1.5"
-            >
-              订阅链接
-            </label>
-            <input
-              id="sub-url"
-              type="url"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              placeholder="https://example.com/sub"
-              className={`${inputClass} font-mono`}
-            />
-          </div>
-        )}
-
-        {error && (
-          <div role="alert" className="text-sm font-medium text-ink-primary">
-            {error}
-          </div>
-        )}
-
-        <div className="flex justify-end">
-          <button
-            type="submit"
-            disabled={busy}
-            className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-accent px-4 text-[13px] font-medium text-white transition duration-150 hover:bg-accent-hover active:scale-[0.98] disabled:opacity-40 disabled:active:scale-100"
-          >
-            <Plus size={15} strokeWidth={1.8} aria-hidden="true" />
-            <span>{busy ? "处理中…" : rawMode ? "导入" : "添加订阅"}</span>
-          </button>
-        </div>
-      </form>
-
-      <div className="rounded-2xl border border-black/[0.05] bg-surface shadow-card divide-y divide-black/[0.06] overflow-hidden">
+      {/* 主内容区：已有订阅列表置于页面最上方 */}
+      <div className="mt-4 rounded-2xl border border-black/[0.05] bg-surface shadow-card divide-y divide-black/[0.06] overflow-hidden">
         {subscriptions.length === 0 ? (
           <div className="p-8 text-center text-sm text-ink-muted">
             尚未添加任何订阅。
@@ -345,6 +307,139 @@ export function SubscriptionView({
             </div>
           ))
         )}
+      </div>
+
+      {/* 新增订阅表单：默认折叠，点击「添加 / 文本」平滑展开，提交成功后自动收起 */}
+      <div
+        ref={formWrapRef}
+        className={`grid transition-[grid-template-rows,visibility] duration-300 ease-in-out ${
+          formOpen
+            ? "mt-4 grid-rows-[1fr] visible"
+            : "grid-rows-[0fr] invisible"
+        }`}
+      >
+        <div className="min-h-0 overflow-hidden">
+          <form
+            onSubmit={handleSubmit}
+            className="rounded-2xl border border-black/[0.05] bg-surface shadow-card p-4 sm:p-5 space-y-3"
+          >
+            {/* 导入方式切换：链接导入 / 文本导入 */}
+            <div
+              className="grid grid-cols-2 gap-1 rounded-xl bg-track/80 p-1"
+              role="group"
+              aria-label="导入方式"
+            >
+              <button
+                type="button"
+                onClick={() => setRawMode(false)}
+                aria-pressed={!rawMode}
+                className={segButtonClass(!rawMode)}
+              >
+                链接导入
+              </button>
+              <button
+                type="button"
+                onClick={() => setRawMode(true)}
+                aria-pressed={rawMode}
+                className={segButtonClass(rawMode)}
+              >
+                文本导入
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="sm:col-span-2 min-w-0">
+                <label
+                  htmlFor="sub-name"
+                  className="block text-xs font-medium text-ink-secondary mb-1.5"
+                >
+                  名称
+                </label>
+                <input
+                  id="sub-name"
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="例如：主用机场"
+                  className={inputClass}
+                />
+              </div>
+
+              {!rawMode && (
+                <div className="min-w-0">
+                  <label
+                    htmlFor="sub-interval"
+                    className="block text-xs font-medium text-ink-secondary mb-1.5"
+                  >
+                    自动更新（小时）
+                  </label>
+                  <input
+                    id="sub-interval"
+                    type="number"
+                    min={0}
+                    max={720}
+                    value={autoHours}
+                    onChange={(e) => setAutoHours(Number(e.target.value) || 0)}
+                    className={`${inputClass} font-mono tabular-nums`}
+                  />
+                </div>
+              )}
+            </div>
+
+            {rawMode ? (
+              <div>
+                <label
+                  htmlFor="sub-raw"
+                  className="block text-xs font-medium text-ink-secondary mb-1.5"
+                >
+                  配置内容
+                </label>
+                <textarea
+                  id="sub-raw"
+                  rows={5}
+                  value={rawContent}
+                  onChange={(e) => setRawContent(e.target.value)}
+                  placeholder="粘贴节点链接或完整配置文本"
+                  className="w-full p-3.5 rounded-xl bg-canvas text-ink-primary font-mono text-xs placeholder:text-ink-muted transition focus:outline-none focus:bg-white focus:ring-2 focus:ring-black/15"
+                />
+              </div>
+            ) : (
+              <div>
+                <label
+                  htmlFor="sub-url"
+                  className="block text-xs font-medium text-ink-secondary mb-1.5"
+                >
+                  订阅链接
+                </label>
+                <input
+                  id="sub-url"
+                  type="url"
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                  placeholder="https://example.com/sub"
+                  className={`${inputClass} font-mono`}
+                />
+              </div>
+            )}
+
+            {error && (
+              <div role="alert" className="text-sm font-medium text-ink-primary">
+                {error}
+              </div>
+            )}
+
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={busy}
+                className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-accent px-4 text-[13px] font-medium text-white transition duration-150 hover:bg-accent-hover active:scale-[0.98] disabled:opacity-40 disabled:active:scale-100"
+              >
+                <Plus size={15} strokeWidth={1.8} aria-hidden="true" />
+                <span>{busy ? "处理中…" : rawMode ? "导入" : "添加订阅"}</span>
+              </button>
+            </div>
+          </form>
+        </div>
       </div>
     </div>
   );

@@ -76,6 +76,8 @@ export default function App() {
   const [busyCore, setBusyCore] = useState<CoreType | null>(null);
   const [busyPrivilege, setBusyPrivilege] = useState(false);
   const [traffic, setTraffic] = useState<TrafficStats | null>(null);
+  /** 首次数据是否就绪：订阅页据此决定新增表单是否自动展开，避免加载期闪烁。 */
+  const [hydrated, setHydrated] = useState(false);
 
   const isMobile = status.is_mobile || isMobileOs;
 
@@ -98,6 +100,7 @@ export default function App() {
     setNodes(nodeList);
     setSubscriptions(subList);
     setLogs(recentLogs);
+    setHydrated(true);
 
     if (!rt.is_mobile) {
       const [coreList, priv] = await Promise.all([
@@ -477,6 +480,7 @@ export default function App() {
           {activeTab === "subscriptions" && (
             <SubscriptionView
               subscriptions={subscriptions}
+              hydrated={hydrated}
               busy={busy}
               onAddSubscription={handleAddSubscription}
               onImportRaw={handleImportRaw}

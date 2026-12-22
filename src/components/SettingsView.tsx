@@ -126,6 +126,22 @@ export function SettingsView({
     setNotice("设置已保存，下次连接时生效。");
   }
 
+  /**
+   * 苹果原生式即时保存：FakeIP / IPv6 双栈等开关拨动后立即落盘，
+   * 无需再拉到底部点「保存」；底部「保存」按钮仅用于 DNS 与自定义分流规则文本改动。
+   */
+  async function handleInstantSave(patch: Partial<AppSettings>) {
+    setNotice(null);
+    await onSaveSettings({
+      ...draft,
+      ...patch,
+      direct_rules: parseRuleLines(directText),
+      proxy_rules: parseRuleLines(proxyText),
+      bypass_apps: parseRuleLines(bypassText),
+    });
+    setNotice("设置已保存，下次连接时生效。");
+  }
+
   async function handleCheckUpdates() {
     setCheckingUpdate(true);
     setBackupFeedback(null);
@@ -228,7 +244,8 @@ export function SettingsView({
               </div>
               <ToggleSwitch
                 checked={draft.fakeip_enabled}
-                onChange={(next) => setDraft({ ...draft, fakeip_enabled: next })}
+                disabled={busy}
+                onChange={(next) => handleInstantSave({ fakeip_enabled: next })}
                 label="FakeIP"
               />
             </div>
@@ -242,7 +259,8 @@ export function SettingsView({
               </div>
               <ToggleSwitch
                 checked={draft.ipv6_enabled}
-                onChange={(next) => setDraft({ ...draft, ipv6_enabled: next })}
+                disabled={busy}
+                onChange={(next) => handleInstantSave({ ipv6_enabled: next })}
                 label="IPv6 双栈"
               />
             </div>
@@ -282,31 +300,7 @@ export function SettingsView({
             </div>
           </div>
 
-          <div>
-            <label
-              htmlFor="mixed-port"
-              className="block text-xs font-medium text-ink-secondary mb-1.5"
-            >
-              本地端口
-            </label>
-            <input
-              id="mixed-port"
-              type="number"
-              min={1024}
-              max={65535}
-              value={draft.mixed_port}
-              onChange={(e) =>
-                setDraft({
-                  ...draft,
-                  mixed_port: Math.max(
-                    1024,
-                    Math.min(65535, Number(e.target.value) || 7890)
-                  ),
-                })
-              }
-              className={`${inputClass} sm:w-48 tabular-nums`}
-            />
-          </div>
+          {/* 低频技术项「本地端口」已移入底部默认折叠的「高级设置」，主设置页更清爽 */}
 
           <div className="space-y-2.5 border-t border-black/[0.06] pt-3.5">
             <div className="text-sm font-semibold text-ink-primary">
@@ -474,6 +468,36 @@ export function SettingsView({
 
         {advancedOpen && (
           <div className="space-y-4">
+            {/* 低频技术项：本地混合端口（默认 7890），收纳自原「分流与 DNS」区块 */}
+            <div className="rounded-2xl border border-black/[0.05] bg-surface shadow-card p-4 sm:p-5">
+              <label
+                htmlFor="mixed-port"
+                className="block text-xs font-medium text-ink-secondary mb-1.5"
+              >
+                本地端口
+              </label>
+              <input
+                id="mixed-port"
+                type="number"
+                min={1024}
+                max={65535}
+                value={draft.mixed_port}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    mixed_port: Math.max(
+                      1024,
+                      Math.min(65535, Number(e.target.value) || 7890)
+                    ),
+                  })
+                }
+                className={`${inputClass} sm:w-48 tabular-nums`}
+              />
+              <p className="mt-1.5 text-xs text-ink-muted">
+                本地混合代理端口，修改后点击「保存」生效
+              </p>
+            </div>
+
             {!isMobile && (
               <>
                 <div className="rounded-2xl border border-black/[0.05] bg-surface shadow-card p-4 sm:p-5 space-y-3">

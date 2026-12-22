@@ -55,7 +55,8 @@ export function NodeList({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      {/* 标题与「测速」同一行：移动端不再单独占一整行，首屏让位给节点列表 */}
+      <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-[17px] font-semibold tracking-tight text-ink-primary">
             节点列表
@@ -69,15 +70,16 @@ export function NodeList({
           type="button"
           disabled={testingAll || nodes.length === 0}
           onClick={onTestAll}
-          className="inline-flex h-9 md:h-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-black/[0.05] px-4 text-[13px] font-medium text-ink-primary transition duration-150 hover:bg-black/[0.08] active:scale-[0.98] disabled:opacity-40 disabled:active:scale-100"
+          className="inline-flex h-9 md:h-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-black/[0.05] px-3.5 text-[13px] font-medium text-ink-primary transition duration-150 hover:bg-black/[0.08] active:scale-[0.98] disabled:opacity-40 disabled:active:scale-100"
         >
-          <Gauge size={15} strokeWidth={1.6} aria-hidden="true" />
+          <Gauge size={14} strokeWidth={1.6} aria-hidden="true" />
           <span>{testingAll ? "测速中…" : "测速"}</span>
         </button>
       </div>
 
-      <div className="flex flex-col sm:flex-row gap-2">
-        <div className="relative flex-1 min-w-0">
+      {/* 搜索与协议筛选并排同一行：约 62% / 38%，min-w-0 防 375px 横向溢出 */}
+      <div className="flex items-center gap-2">
+        <div className="relative min-w-0 flex-[62]">
           <Search
             size={16}
             strokeWidth={1.6}
@@ -94,12 +96,12 @@ export function NodeList({
           />
         </div>
 
-        <div className="relative shrink-0">
+        <div className="relative min-w-0 flex-[38]">
           <select
             value={protocolFilter}
             onChange={(e) => setProtocolFilter(e.target.value)}
             aria-label="按协议筛选"
-            className="w-full sm:w-auto h-10 md:h-8 pl-3.5 pr-9 rounded-xl bg-white border border-black/[0.06] shadow-[0_1px_2px_rgba(0,0,0,0.03)] text-sm text-ink-primary appearance-none transition focus:outline-none focus:ring-2 focus:ring-black/15"
+            className="w-full h-10 md:h-8 pl-3 pr-7 rounded-xl bg-white border border-black/[0.06] shadow-[0_1px_2px_rgba(0,0,0,0.03)] text-[13px] text-ink-primary appearance-none transition focus:outline-none focus:ring-2 focus:ring-black/15"
           >
             {protocols.map((p) => (
               <option key={p} value={p}>
@@ -110,7 +112,7 @@ export function NodeList({
           <ChevronDown
             size={16}
             strokeWidth={1.6}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted pointer-events-none"
+            className="absolute right-2 top-1/2 -translate-y-1/2 text-ink-muted pointer-events-none"
             aria-hidden="true"
           />
         </div>

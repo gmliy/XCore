@@ -33,17 +33,19 @@ export function Sidebar({ activeTab, onSelect, connected }: SidebarProps) {
       <nav className="flex-1 px-3 py-2 space-y-0.5" aria-label="主导航">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
+          // 高亮唯一性：激活态完全由 activeTab 推导（单项比较），
+          // 切换页面后旧激活项立即回落到透明底，不会残留上一个菜单的白底。
           const isActive = activeTab === item.id;
           return (
             <button
               key={item.id}
               type="button"
               onClick={() => onSelect(item.id)}
-              className={`w-full flex items-center gap-2.5 px-3 h-8 rounded-lg text-[13px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black/20 ${
+              className={`w-full flex items-center gap-2.5 px-3 h-8 rounded-full text-[13px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black/20 ${
                 isActive
                   ? // 当前激活项：纯白胶囊 + 微阴影 + 粗体黑字，切换页面后高亮唯一且明确
                     "bg-white text-[#1D1D1F] font-semibold shadow-sm"
-                  : // 未选中项：透明底 + 中灰字
+                  : // 未选中项：透明底 + 中灰字（悬停仅浅灰，绝不使用白底）
                     "bg-transparent text-[#6E6E73] font-normal hover:bg-black/[0.04]"
               }`}
               aria-current={isActive ? "page" : undefined}

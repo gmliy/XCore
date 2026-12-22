@@ -110,7 +110,8 @@ export function ConnectionPanel({
     <div className="space-y-4">
       {/* Hero status card */}
       <section className="rounded-2xl border border-black/[0.05] bg-surface shadow-card p-5 sm:p-6">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 sm:gap-6">
+        {/* 手机与桌面统一：左侧大标题 + 右侧紧凑胶囊按钮，同行排布更轻盈 */}
+        <div className="flex items-center justify-between gap-3 sm:gap-6">
           <h1 className="text-[22px] sm:text-[26px] leading-tight font-semibold tracking-tight text-ink-primary">
             {status.connected ? "已连接" : "未连接"}
           </h1>
@@ -119,7 +120,7 @@ export function ConnectionPanel({
             type="button"
             disabled={busy}
             onClick={onToggleConnect}
-            className={`inline-flex h-[42px] md:h-9 w-full sm:w-auto shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border px-6 md:px-4 text-sm md:text-[13px] font-medium transition duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black/25 focus-visible:ring-offset-2 disabled:opacity-40 disabled:active:scale-100 ${
+            className={`inline-flex h-9 md:h-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border px-4 text-[13px] font-medium transition duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black/25 focus-visible:ring-offset-2 disabled:opacity-40 disabled:active:scale-100 ${
               status.connected
                 ? // 已连接「断开」：清爽浅灰底黑字 + 发丝边框（桌面/手机一致）
                   "border-black/[0.06] bg-[#F2F2F7] text-[#1D1D1F] hover:bg-[#E5E5EA]"
