@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { ChevronRight, Download, ExternalLink, RefreshCw, Save, Smartphone, Upload } from "lucide-react";
@@ -31,10 +31,10 @@ interface SettingsViewProps {
   onCoreChange: (selection: CoreSelectionMode) => Promise<void>;
   onSaveSettings: (settings: AppSettings) => Promise<void>;
   onDownloadRulesets: () => Promise<void>;
-  onBackupImported: () => Promise<void>;
+  onBackupImported: () => void;
   onClearLogs: () => void;
   onDownloadCore: (core: CoreType) => Promise<void>;
-  onInstallPrivilege: () => Promise<void>;
+  onInstallPrivilege: () => void;
 }
 
 const RELEASES_URL = "https://github.com/gmliy/XCore/releases";
@@ -62,6 +62,12 @@ const textareaClass =
 const secondaryButtonClass =
   "inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-black/[0.05] px-3.5 text-[13px] font-medium text-ink-primary transition duration-150 hover:bg-black/[0.08] active:scale-[0.98] disabled:opacity-40 disabled:active:scale-100";
 
+const rowButtonClass =
+  "w-full flex items-center justify-between gap-3 px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black/20 transition-colors hover:bg-black/[0.02]";
+
+const rowSaveButtonClass =
+  "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-accent px-4 text-[13px] font-medium text-white transition duration-150 hover:bg-accent-hover active:scale-[0.98] disabled:opacity-40 disabled:active:scale-100";
+
 export function SettingsView({
   settings,
   busy,
@@ -82,21 +88,19 @@ export function SettingsView({
 }: SettingsViewProps) {
   const [draft, setDraft] = useState<AppSettings>(settings);
   const [notice, setNotice] = useState<string | null>(null);
-  const [directText, setDirectText] = useState(() =>
-    (settings.direct_rules ?? []).join("\n")
-  );
-  const [proxyText, setProxyText] = useState(() =>
-    (settings.proxy_rules ?? []).join("\n")
-  );
-  const [bypassText, setBypassText] = useState(() =>
-    (settings.bypass_apps ?? []).join("\n")
-  );
+  const [directText, setDirectText] = useState(() => (settings.direct_rules ?? []).join("\n"));
+  const [proxyText, setProxyText] = useState(() => (settings.proxy_rules ?? []).join("\n"));
+  const [bypassText, setBypassText] = useState(() => (settings.bypass_apps ?? []).join("\n"));
   const [appVersion, setAppVersion] = useState<string | null>(null);
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [backupBusy, setBackupBusy] = useState(false);
   const [backupFeedback, setBackupFeedback] = useState<string | null>(null);
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [customRulesOpen, setCustomRulesOpen] = useState(false);
+  const [dnsOpen, setDnsOpen] = useState(false);
+
+  const customRuleCount = (settings.direct_rules?.length ?? 0) + (settings.proxy_rules?.length ?? 0);
 
   useEffect(() => {
     setDraft(settings);
@@ -114,8 +118,7 @@ export function SettingsView({
       .catch(() => {});
   }, []);
 
-  async function handleSave(e: FormEvent) {
-    e.preventDefault();
+  async function saveDraft() {
     setNotice(null);
     await onSaveSettings({
       ...draft,
@@ -127,8 +130,7 @@ export function SettingsView({
   }
 
   /**
-   * 苹果原生式即时保存：FakeIP / IPv6 双栈等开关拨动后立即落盘，
-   * 无需再拉到底部点「保存」；底部「保存」按钮仅用于 DNS 与自定义分流规则文本改动。
+   * 苹果原生式即时保存：FakeIP / IPv6 双栈等开关拨动后立即落盘。
    */
   async function handleInstantSave(patch: Partial<AppSettings>) {
     setNotice(null);
@@ -216,100 +218,89 @@ export function SettingsView({
         </h2>
       </div>
 
-      <form onSubmit={handleSave} className="space-y-4">
-        {/* Routing & DNS */}
-        <section className="rounded-2xl border border-black/[0.05] bg-surface shadow-card p-4 sm:p-5 space-y-3.5">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold text-ink-primary">
-              分流与 DNS
-            </h3>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={onDownloadRulesets}
-              className={secondaryButtonClass}
-            >
-              <Download size={14} strokeWidth={1.6} aria-hidden="true" />
-              <span>更新规则</span>
-            </button>
-          </div>
+      {notice && <p className="text-sm font-medium text-ink-primary">{notice}</p>}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <div className="flex items-center justify-between gap-3 rounded-xl bg-canvas px-4 py-2.5">
-              <div className="min-w-0">
-                <div className="text-sm font-medium text-ink-primary">
-                  FakeIP
-                </div>
-                <div className="text-xs text-ink-muted">防止 DNS 泄漏</div>
+      {/* Card 1 · 基础设置：纯白圆角分组列表，毛玻璃分割线 */}
+      <section className="rounded-2xl border border-black/[0.05] bg-surface shadow-card divide-y divide-black/[0.06]">
+        <div className="px-4 py-3 flex items-center justify-between gap-3">
+          <div className="min-w-0 flex flex-col gap-0.5">
+            <div className="text-sm font-medium text-ink-primary">FakeIP</div>
+            <div className="text-xs text-ink-muted">防止 DNS 泄漏</div>
+          </div>
+          <ToggleSwitch
+            checked={draft.fakeip_enabled}
+            disabled={busy}
+            onChange={(next) => handleInstantSave({ fakeip_enabled: next })}
+            label="FakeIP"
+          />
+        </div>
+        <div className="px-4 py-3 flex items-center justify-between gap-3">
+          <div className="min-w-0 flex flex-col gap-0.5">
+            <div className="text-sm font-medium text-ink-primary">IPv6 双栈</div>
+            <div className="text-xs text-ink-muted">同时路由 IPv6 流量</div>
+          </div>
+          <ToggleSwitch
+            checked={draft.ipv6_enabled}
+            disabled={busy}
+            onChange={(next) => handleInstantSave({ ipv6_enabled: next })}
+            label="IPv6 双栈"
+          />
+        </div>
+        <div className="px-4 py-3 flex items-center justify-between gap-3">
+          <div className="min-w-0 flex flex-col gap-0.5">
+            <div className="text-sm font-medium text-ink-primary">分流规则库</div>
+            <div className="text-xs text-ink-muted">更新订阅与内置规则集</div>
+          </div>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onDownloadRulesets}
+            className={secondaryButtonClass}
+          >
+            <Download size={14} strokeWidth={1.6} aria-hidden="true" />
+            <span>更新规则</span>
+          </button>
+        </div>
+      </section>
+
+      {/* Card 2 · 分流与 DNS：默认全部折叠为干净单行，点整行平滑展开，行内保存 */}
+      <section className="space-y-2">
+        {/* 自定义分流规则 */}
+        <div className="rounded-2xl border border-black/[0.05] bg-surface shadow-card overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setCustomRulesOpen((v) => !v)}
+            aria-expanded={customRulesOpen}
+            className={rowButtonClass}
+          >
+            <div className="min-w-0 flex flex-col gap-0.5">
+              <div className="text-sm font-medium text-ink-primary">自定义分流规则</div>
+              <div className="text-xs text-ink-muted">
+                每行一个域名或网段，优先于内置分流
               </div>
-              <ToggleSwitch
-                checked={draft.fakeip_enabled}
-                disabled={busy}
-                onChange={(next) => handleInstantSave({ fakeip_enabled: next })}
-                label="FakeIP"
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="text-xs font-medium text-ink-secondary tabular-nums">
+                {customRuleCount} 条
+              </span>
+              <ChevronRight
+                size={16}
+                strokeWidth={1.8}
+                className={`text-ink-muted transition-transform duration-200 ${
+                  customRulesOpen ? "rotate-90" : ""
+                }`}
+                aria-hidden="true"
               />
             </div>
-
-            <div className="flex items-center justify-between gap-3 rounded-xl bg-canvas px-4 py-2.5">
-              <div className="min-w-0">
-                <div className="text-sm font-medium text-ink-primary">
-                  IPv6 双栈
-                </div>
-                <div className="text-xs text-ink-muted">同时路由 IPv6 流量</div>
-              </div>
-              <ToggleSwitch
-                checked={draft.ipv6_enabled}
-                disabled={busy}
-                onChange={(next) => handleInstantSave({ ipv6_enabled: next })}
-                label="IPv6 双栈"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="min-w-0">
-              <label
-                htmlFor="cn-dns"
-                className="block text-xs font-medium text-ink-secondary mb-1.5"
-              >
-                国内直连
-              </label>
-              <input
-                id="cn-dns"
-                type="text"
-                value={draft.cn_dns}
-                onChange={(e) => setDraft({ ...draft, cn_dns: e.target.value })}
-                className={inputClass}
-              />
-            </div>
-
-            <div className="min-w-0">
-              <label
-                htmlFor="remote-dns"
-                className="block text-xs font-medium text-ink-secondary mb-1.5"
-              >
-                海外代理
-              </label>
-              <input
-                id="remote-dns"
-                type="text"
-                value={draft.remote_dns}
-                onChange={(e) => setDraft({ ...draft, remote_dns: e.target.value })}
-                className={inputClass}
-              />
-            </div>
-          </div>
-
-          {/* 低频技术项「本地端口」已移入底部默认折叠的「高级设置」，主设置页更清爽 */}
-
-          <div className="space-y-2.5 border-t border-black/[0.06] pt-3.5">
-            <div className="text-sm font-semibold text-ink-primary">
-              自定义分流规则
-            </div>
-            <p className="text-xs text-ink-muted">
-              每行一个域名或网段，优先于内置分流
-            </p>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          </button>
+          <div
+            className="border-t border-black/[0.06] overflow-hidden transition-[max-height,opacity] duration-300 ease-out"
+            style={{
+              maxHeight: customRulesOpen ? (isMobile ? 520 : 340) : 0,
+              opacity: customRulesOpen ? 1 : 0,
+            }}
+          >
+            <div className="px-4 py-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="min-w-0">
                 <label
                   htmlFor="direct-rules"
@@ -322,7 +313,7 @@ export function SettingsView({
                   rows={4}
                   value={directText}
                   onChange={(e) => setDirectText(e.target.value)}
-                  placeholder={"example.com\n192.168.0.0/24"}
+                  placeholder="example.com\n192.168.0.0/24"
                   className={textareaClass}
                 />
               </div>
@@ -338,57 +329,119 @@ export function SettingsView({
                   rows={4}
                   value={proxyText}
                   onChange={(e) => setProxyText(e.target.value)}
-                  placeholder={"openai.com\n2000:db8::/32"}
+                  placeholder="openai.com\n2000:db8::/32"
                   className={textareaClass}
                 />
               </div>
             </div>
-          </div>
 
-          {platform === "android" && (
-            <div className="space-y-2.5 border-t border-black/[0.06] pt-3.5">
-              <div className="flex items-center gap-2 text-sm font-semibold text-ink-primary">
-                <Smartphone
-                  size={16}
-                  strokeWidth={1.6}
-                  className="text-ink-secondary"
-                  aria-hidden="true"
+            {platform === "android" && (
+              <div className="px-4 pt-3 pb-2 border-t border-black/[0.06]">
+                <div className="flex items-center gap-2 text-sm font-semibold text-ink-primary">
+                  <Smartphone
+                    size={16}
+                    strokeWidth={1.6}
+                    className="text-ink-secondary"
+                    aria-hidden="true"
+                  />
+                  <span>分应用绕过</span>
+                </div>
+                <p className="text-xs text-ink-muted">
+                  每行一个应用包名，列表中的应用不走代理
+                </p>
+                <textarea
+                  rows={4}
+                  aria-label="绕过代理的应用包名"
+                  value={bypassText}
+                  onChange={(e) => setBypassText(e.target.value)}
+                  placeholder="com.tencent.mm\ncom.eg.android.AlipayGphone"
+                  className={textareaClass}
                 />
-                <span>分应用绕过</span>
               </div>
-              <p className="text-xs text-ink-muted">
-                每行一个应用包名，列表中的应用不走代理
-              </p>
-              <textarea
-                rows={4}
-                aria-label="绕过代理的应用包名"
-                value={bypassText}
-                onChange={(e) => setBypassText(e.target.value)}
-                placeholder={"com.tencent.mm\ncom.eg.android.AlipayGphone"}
-                className={textareaClass}
+            )}
+
+            <div className="px-4 pt-3 flex justify-end">
+              <button type="button" disabled={busy} onClick={saveDraft} className={rowSaveButtonClass}>
+                <Save size={14} strokeWidth={1.8} aria-hidden="true" />
+                <span>保存</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* DNS 设置 */}
+        <div className="rounded-2xl border border-black/[0.05] bg-surface shadow-card overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setDnsOpen((v) => !v)}
+            aria-expanded={dnsOpen}
+            className={rowButtonClass}
+          >
+            <div className="min-w-0 flex flex-col gap-0.5">
+              <div className="text-sm font-medium text-ink-primary">DNS 设置</div>
+              <div className="text-xs text-ink-muted">国内直连 / 海外代理（DoH）</div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="text-xs font-medium text-ink-secondary">DoH</span>
+              <ChevronRight
+                size={16}
+                strokeWidth={1.8}
+                className={`text-ink-muted transition-transform duration-200 ${dnsOpen ? "rotate-90" : ""}`}
+                aria-hidden="true"
               />
             </div>
-          )}
-
-          {notice && (
-            <p className="text-sm font-medium text-ink-primary">{notice}</p>
-          )}
-
-          <div className="flex justify-end">
-            <button
-              type="submit"
-              disabled={busy}
-              className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-accent px-4 text-[13px] font-medium text-white transition duration-150 hover:bg-accent-hover active:scale-[0.98] disabled:opacity-40 disabled:active:scale-100"
-            >
-              <Save size={14} strokeWidth={1.8} aria-hidden="true" />
-              <span>保存</span>
-            </button>
+          </button>
+          <div
+            className="border-t border-black/[0.06] overflow-hidden transition-[max-height,opacity] duration-300 ease-out"
+            style={{
+              maxHeight: dnsOpen ? 200 : 0,
+              opacity: dnsOpen ? 1 : 0,
+            }}
+          >
+            <div className="px-4 py-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="min-w-0">
+                <label
+                  htmlFor="cn-dns"
+                  className="block text-xs font-medium text-ink-secondary mb-1.5"
+                >
+                  国内直连
+                </label>
+                <input
+                  id="cn-dns"
+                  type="text"
+                  value={draft.cn_dns}
+                  onChange={(e) => setDraft({ ...draft, cn_dns: e.target.value })}
+                  className={inputClass}
+                />
+              </div>
+              <div className="min-w-0">
+                <label
+                  htmlFor="remote-dns"
+                  className="block text-xs font-medium text-ink-secondary mb-1.5"
+                >
+                  海外代理
+                </label>
+                <input
+                  id="remote-dns"
+                  type="text"
+                  value={draft.remote_dns}
+                  onChange={(e) => setDraft({ ...draft, remote_dns: e.target.value })}
+                  className={inputClass}
+                />
+              </div>
+            </div>
+            <div className="px-4 pt-3 flex justify-end">
+              <button type="button" disabled={busy} onClick={saveDraft} className={rowSaveButtonClass}>
+                <Save size={14} strokeWidth={1.8} aria-hidden="true" />
+                <span>保存</span>
+              </button>
+            </div>
           </div>
-        </section>
-      </form>
+        </div>
+      </section>
 
-      {/* Backup & updates */}
-      <section className="rounded-2xl border border-black/[0.05] bg-surface shadow-card p-4 sm:p-5 space-y-3">
+      {/* Card 3 · 备份与更新：紧凑操作 + 版本号 */}
+      <section className="rounded-2xl border border-black/[0.05] bg-surface shadow-card p-4 sm:p-5">
         <h3 className="text-sm font-semibold text-ink-primary">备份与更新</h3>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-secondary tabular-nums">
           <span>当前版本 {appVersion ?? "…"}</span>
@@ -438,16 +491,14 @@ export function SettingsView({
           </button>
         </div>
         {backupFeedback && (
-          <p className="break-words text-xs text-ink-secondary">
-            {backupFeedback}
-          </p>
+          <p className="break-words text-xs text-ink-secondary">{backupFeedback}</p>
         )}
         <p className="text-xs text-ink-muted">
-          备份包含完整设置、订阅与节点信息，请妥善保管
+          备份包含设置、订阅与节点信息，请妥善保管
         </p>
       </section>
 
-      {/* Advanced (collapsed by default) */}
+      {/* Card 4 · 高级设置：默认折叠 */}
       <section className="space-y-4">
         <button
           type="button"
@@ -468,7 +519,7 @@ export function SettingsView({
 
         {advancedOpen && (
           <div className="space-y-4">
-            {/* 低频技术项：本地混合端口（默认 7890），收纳自原「分流与 DNS」区块 */}
+            {/* 本地端口 */}
             <div className="rounded-2xl border border-black/[0.05] bg-surface shadow-card p-4 sm:p-5">
               <label
                 htmlFor="mixed-port"
@@ -501,9 +552,7 @@ export function SettingsView({
             {!isMobile && (
               <>
                 <div className="rounded-2xl border border-black/[0.05] bg-surface shadow-card p-4 sm:p-5 space-y-3">
-                  <div className="text-sm font-semibold text-ink-primary">
-                    内核选择
-                  </div>
+                  <div className="text-sm font-semibold text-ink-primary">内核选择</div>
                   <div
                     className="grid grid-cols-2 gap-1 rounded-xl bg-track/80 p-1 sm:grid-cols-4"
                     role="radiogroup"
