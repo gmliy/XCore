@@ -31,7 +31,7 @@ interface SettingsViewProps {
   onCoreChange: (selection: CoreSelectionMode) => Promise<void>;
   onSaveSettings: (settings: AppSettings) => Promise<void>;
   onDownloadRulesets: () => Promise<void>;
-  onBackupImported: () => void;
+  onBackupImported: () => Promise<void>;
   onClearLogs: () => void;
   onDownloadCore: (core: CoreType) => Promise<void>;
   onInstallPrivilege: () => void;
